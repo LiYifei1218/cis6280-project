@@ -186,6 +186,24 @@ that the waiting command line itself contains.
 - Not yet tried: commitment (`execute` > 1, keep previous plan), more candidates / fewer
   `n_steps`, recovery after a failed grasp, CEM/MPPI.
 
+## Sweeps of 2026-11-30 (300 scenes × seed 0, 32 workers; baseline on these episodes 1.407)
+
+JSONs in `results/sweep-candidates-n300`, `results/sweep-execute-n300`, `results/screen-retry-n300`.
+"P" = `score="path"`, "PDS" = P + `dwell=24` + `skip=2`.
+
+| Config | Mean boxes | Compute ratio |
+|---|---|---|
+| P, candidates 4 / 16 / 32 / 64 / 128 | 1.39 / 1.72 / 1.87 / 2.05 / 2.16 | 0.56 / 0.98 / 1.15 / 1.70 / 2.33 |
+| PDS, candidates 16 / 64 | 1.85 / 2.16 | 0.99 / 1.70 |
+| PDS, execute 2 / 4 / 8 | 1.84 / 1.57 / 1.17 | 0.44 / 0.20 / 0.11 |
+| PDS + stall retry (`stall=48`), `retry_exec` 8 / 16 / 8 with `retry="reach"` | 1.81 / 1.77 / 1.84 | 0.94 / 0.89 / 0.94 |
+
+- More candidates help monotonically; this is the score-vs-compute curve.
+- `execute=2` costs nothing in score and halves compute; longer open-loop execution hurts.
+- Stall retry (open-loop commitment on a latent-only stall detector) does not help: negative result.
+  The detector design and critique came from a subagent workflow; thresholds were tuned offline
+  with privileged labels on 24 validation traces (disclose in the report).
+
 ## Original idea list
 
 1. Score the whole predicted trajectory, or several upcoming subgoals, instead of the final latent.
