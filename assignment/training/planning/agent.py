@@ -85,29 +85,81 @@ class GoalPlanningAgent(LatentPolicyAgent):
     Goals are an ordered subgoal sequence; the index advances monotonically
     while ||z - g_m||_2^2 < tau * ||g_m - g_{m-1}||_2^2, with g_{-1} the latent of init_frame.
     Call reset(goal_frames, init_frame, seed) per episode and step(frame) every STRIDE steps.
+
+    Optional changes to the baseline (the defaults reproduce the baseline exactly):
+
+    Subgoal pointer
+      dwell=D > 0   Time prior. If the index has not advanced for D consecutive blocks, advance it by
+                    one. The reference subgoals are 16 blocks apart.
+      skip=J > 0    Skip-ahead. The arrival test above is also applied to g_{m+1}, ..., g_{m+J}; if
+                    it holds for g_{m+j}, the index jumps past it to m+j+1.
+
+    Candidate score (lower is better; `score='final'` is the baseline's final-latent distance)
+      score='mean'  Mean over the predicted latents: (1/T) sum_t ||z_hat_t - g_m||^2.
+      score='path'  Reach-anytime distance to the active subgoal and the next `lookahead` subgoals,
+                    visited in order:
+                        min_{t_0 <= t_1 <= ... <= t_L}  sum_j discount^j ||z_hat_{t_j} - g_{m+j}||^2
+                    over the T = `generate` predicted latents. With lookahead=0 this is
+                    min_t ||z_hat_t - g_m||^2.
     """
 
-    def __init__(self, policy_path, device='cuda', candidates=16, tau=.25, **kwargs):
+    def __init__(self, policy_path, device='cuda', candidates=16, tau=.25, dwell=0, skip=0, score='final',
+                 lookahead=0, discount=.5, **kwargs):
         super().__init__(policy_path, device, **kwargs)
+        if score not in ('final', 'mean', 'path'):
+            raise ValueError("score must be 'final', 'mean' or 'path'")
+        if lookahead and score != 'path':
+            raise ValueError("lookahead > 0 needs score='path'")
+        if min(dwell, skip, lookahead) < 0:
+            raise ValueError('dwell, skip and lookahead must be >= 0')
         self.candidates, self.tau = candidates, tau
+        self.dwell, self.skip = dwell, skip
+        self.score, self.lookahead, self.discount = score, lookahead, discount
         self.goals = None
 
     def reset(self, goal_frames=None, init_frame=None, seed=None):
         if goal_frames is not None and init_frame is None:
             raise ValueError('init_frame is required with goal_frames')
         super().reset(seed)
-        self.frames, self.executed, self.index = [], [], 0
+        self.frames, self.executed, self.index, self.stay = [], [], 0, 0
         self.last_distance = self.goals = self.gap = None
         if goal_frames is not None:
             self.goals = self._encode(np.asarray(goal_frames))
             prev = torch.cat([self._encode(np.asarray(init_frame)[None]), self.goals[:-1]])
             self.gap = (self.goals-prev).square().sum(-1)
 
+    def _reached(self, z, m):
+        return bool((z-self.goals[m]).square().sum() < self.tau*self.gap[m])
+
     def goal_index(self, z):
-        while self.index < len(self.goals)-1 and \
-                (z-self.goals[self.index]).square().sum() < self.tau*self.gap[self.index]:
-            self.index += 1
+        """Advance the subgoal index for the current latent z; called once per block."""
+        last, start = len(self.goals)-1, self.index
+        while self.index < last:
+            hit = next((j for j in range(min(self.skip, last-self.index), -1, -1)
+                        if self._reached(z, self.index+j)), None)
+            if hit is None:
+                break
+            self.index = min(self.index+hit+1, last)
+        if self.index != start:
+            self.stay = 0
+        else:
+            self.stay += 1
+            if self.dwell and self.stay >= self.dwell and self.index < last:
+                self.index, self.stay = self.index+1, 0
         return self.index
+
+    def cost(self, pred):
+        """Score predicted latents pred (N, T, D) against the active subgoal(s); returns (N,)."""
+        if self.score == 'final':
+            return (pred[:, -1]-self.goals[self.index]).square().sum(-1)
+        goals = self.goals[self.index:self.index+self.lookahead+1]
+        dist = (pred[:, None]-goals[None, :, None]).square().sum(-1)  # (N, J, T)
+        if self.score == 'mean':
+            return dist[:, 0].mean(-1)
+        best = dist[:, 0].cummin(-1).values
+        for j in range(1, dist.size(1)):
+            best = (best+self.discount**j*dist[:, j]).cummin(-1).values
+        return best[:, -1]
 
     @torch.no_grad()
     def _encode(self, frames):
@@ -123,7 +175,7 @@ class GoalPlanningAgent(LatentPolicyAgent):
         ctx = self.encoder.cfg.context
         self.frames = (self.frames+[z])[-ctx:]
         self.history = (self.history+[(z-self.z_mean)/self.z_std])[-self.policy.cfg.context:]
-        goal = self.goals[self.goal_index(z)]
+        self.goal_index(z)
         if not self.queue:
             pctx = [self.history[0]]*(self.policy.cfg.context-len(self.history))+self.history
             n = self.candidates
@@ -138,7 +190,7 @@ class GoalPlanningAgent(LatentPolicyAgent):
                 with self._autocast():
                     pred = self.encoder.rollout(torch.stack(self.frames)[None].expand(n, -1, -1),
                                                 self.encoder.action_encoder(acts), self.generate)
-                self.last_distance = (pred[:, -1].float()-goal).square().sum(-1)
+                self.last_distance = self.cost(pred.float())
                 best = int(self.last_distance.argmin())
             raw = np.clip(blocks[best, :self.execute].cpu().numpy()*self.a_std+self.a_mean, -1, 1)
             self.queue = list(raw.reshape(-1, STRIDE, RAW_ACTION_DIM))
