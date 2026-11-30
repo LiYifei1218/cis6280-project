@@ -1,0 +1,161 @@
+# CIS 6280 final project — working notes
+
+Handoff written 2026-11-30 from the session that set this machine up. It records the rules, the
+measured baselines, and what is known so far. Update it when facts change.
+
+## The task
+
+Four-box stacking with a 22-joint simulated hand, RGB only. We are on the **Planning track**: the
+world model, the policy and `goals.npz` stay frozen, and we write a better test-time planner.
+The code to change is `GoalPlanningAgent` in `assignment/training/planning/agent.py` (and, if
+needed, how `evaluate.py` builds the agent).
+
+- Report (PDF) + code link due **2026-12-14**. Up to 2 days late at −10 points per day.
+- A presentation comes earlier; work in progress and partial-scene numbers are fine there, as long
+  as the number of scenes and seeds is stated.
+- Source of the rules: the three Ed posts saved as PDFs in the user's Windows project folder
+  (`C:\Users\liyifei\Documents\cis6280-project`), plus `assignment/planning/README.md`.
+
+## Rules that must not be broken
+
+- Do not change the frozen world model, policy or `goals.npz`. A planning team that does is graded
+  on the Training scale (needs +1.0 instead of +0.3).
+- Do not change scenes, seeds, horizon, target count or the metric in `evaluate.py`.
+- Test-time shortcuts earn no performance points even if disclosed: a simulator inside the agent,
+  reading simulator state, rebuilding the scene from the episode seed, hard-coding by scene.
+- Report any privileged state, scripted controllers or extra data used.
+- Open question for Ed before relying on it: whether a probe trained on world-model latents
+  (extra trained module, frozen models untouched) still counts as Planning.
+
+## Grading (100 points)
+
+- Performance (20): `10 + 10 × (mean boxes − 1.41) / 0.3`, clipped to 0–20. Full marks at **1.71**.
+  Mean boxes is `mean_max_placed` from `evaluate.py`.
+- Compute limit: a config counts only if its mean `agent_s` per episode is at most **3×** the
+  baseline planner's on the same GPU. Top three teams by mean boxes within the limit get
+  +10/+6/+3, and must ship the JSON files `evaluate.py` wrote.
+- Official results (10): all 300 validation scenes × sample seeds 0, 2, 3, shown next to both
+  baselines (1.27 and 1.41), with our config and compute ratio.
+- Experiment A (10): ablate each change to the planner.
+- Experiment B (10): a score vs. compute curve.
+- Problem and hypothesis (10), Method (20, precise enough to reimplement), Analysis (10, failure
+  cases and what did not work), Writing (10: clear figures, code link, the command behind each
+  number, and an AI-use statement).
+
+## This machine
+
+- vast.ai container, 4× RTX 5090, 128 cores. Repo: `/root/cis6280/cis6280-final-project`,
+  cloned at `9540172` — the same commit the staff baselines were run at.
+- Python env: `.venv` (Python 3.12, dependencies from `requirements-worldmodel-lock.txt`).
+  Use `source .venv/bin/activate` and `export MUJOCO_GL=egl`.
+- Rendering is native NVIDIA EGL and matches the staff's reference frames (no pixel differs by
+  more than 2). Never install or upgrade the NVIDIA driver from apt here.
+- `uv pip install -e .` needs `--no-build-isolation` on this box (isolated builds time out).
+- **Nothing here is persistent.** The instance has no volume: recycle or destroy wipes the
+  container. After each run copy the result JSONs off the box, and keep code in git.
+- Git: `origin` is the course repo — never push there. The user still needs to create their own
+  (private) GitHub repo and add it as a remote; the report needs a code link.
+  `evaluate.py` records the commit (with `-dirty` if tracked files are modified) in every JSON, so
+  commit before runs that will be reported.
+
+## Running the benchmark
+
+`/root/run_baselines.sh <scenes> "<seeds>" <workers>` runs both official baselines with the
+unmodified evaluator. The official setting is:
+
+```bash
+python -m assignment.training.planning.evaluate checkpoints/policy/df-smwm-c1-sigma04/policy.pt \
+  --world-model checkpoints/jepa/smwm-c3/model.pt \
+  --kind goal --goals dataset/goals/scripted-val300-every80/goals.npz \
+  --scenes 300 --target-count 4 --horizon 1795 --sample-seeds 0 2 3 \
+  --configs '{"candidates":16,"generate":16,"execute":1,"tau":0.25}' \
+  --gpus 0,1,2,3 --workers 32 --out-dir runs/<name>
+```
+
+Each `--configs` entry is a JSON object of agent keyword arguments, so new planner options should
+be constructor arguments. Use `nohup` or `tmux` for long runs.
+
+## Measured so far
+
+Staff reports are in `checkpoints/eval/planning-val300/` (per-episode results for both baselines,
+seeds 0/2/3). Staff means over 300 scenes: no planning 1.213 / 1.28 / 1.31 (avg 1.27); baseline
+planner 1.44 / 1.413 / 1.373 (avg 1.41).
+
+On this machine, first 100 validation scenes, sample seed 0, 32 workers on 4 GPUs:
+
+| Agent | Mean boxes | Staff, same scenes | Paired diff | `agent_s` / episode | Wall |
+|---|---|---|---|---|---|
+| no planning (`df`) | 1.14 | 1.23 | −0.09 ± 0.11 | 21.1 s | 135 s |
+| baseline planner (`goal`, 16 candidates, τ 0.25) | 1.53 | 1.52 | +0.01 ± 0.12 | 71.8 s | 319 s |
+
+- So this machine reproduces the staff numbers within noise.
+- Compute budget at 32 workers: 3 × 71.8 ≈ **215 s** of `agent_s` per episode. `agent_s` depends
+  heavily on GPU contention, so always compare against a baseline-planner run with the same
+  worker count and GPU set.
+- **Official baselines on this machine** (2026-11-30, 300 scenes × seeds 0/2/3, 32 workers, 4 GPUs,
+  nothing else running, commit `9540172`). JSONs: `runs/baselines-official-w32/`, tracked copy in
+  `results/baselines-official-w32/`.
+
+  | Agent | seed 0 | seed 2 | seed 3 | mean | staff mean | `agent_s` / episode | wall |
+  |---|---|---|---|---|---|---|---|
+  | no planning | 1.197 | 1.327 | 1.280 | 1.268 | 1.268 | 21.0 s | 17 min |
+  | baseline planner | 1.407 | 1.373 | 1.387 | 1.389 | 1.409 | **72.46 s** | 44 min |
+
+  Compute limit for our configs: 3 × 72.46 = **217 s** mean `agent_s` per episode at 32 workers.
+- Single-process component times on an idle 5090: encode 4 ms, `policy.sample` 33 ms for 1–64
+  candidates (50 ms at 128; halves with `n_steps=5`), 16-step world-model rollout 39 ms for 1–256
+  candidates. Batch size is nearly free up to 64; the cost is the number of sequential calls.
+- Runs are almost deterministic here: 23 of 24 re-run episodes reproduced the official run exactly.
+- Noise: per-episode standard deviation is about 0.93 box, and the same scene scores almost
+  independently across sample seeds (correlation ≈ 0), so pairing on scenes barely reduces variance
+  between different planners. Standard error of a difference: ≈ 0.13 on 100 scenes, ≈ 0.075 on 300,
+  ≈ 0.044 on 900. Do not trust differences below ~0.25 from a 100-scene run.
+
+## Why the baseline fails (analysis of 2026-11-30)
+
+From the staff's 900 episodes, our own 900, subgoal latents and traces of 24 baseline episodes:
+
+- Outcomes are sampling luck, not scene difficulty: best of three seeds per scene averages 2.18.
+- 77% of unfinished episodes stall with the stack intact and more than 450 steps left (median
+  ~1200 steps left after the last placement). 6% run out of time, 17% lose the stack.
+- In a stall the hand is not frozen: it moves more than in productive phases (action energy 0.061
+  vs 0.043) but touches a box 4% of the time (vs 53%). It hovers empty above the goal zone, after a
+  placement or after a failed grasp, and never starts the next reach.
+- The subgoal pointer ends at 6.3 of 18.9 on average and sticks at the placement subgoals
+  (indices 2, 6–7, 11), where the gap, and so the τ threshold, is smallest. In stalls the latent
+  stays ~4× the threshold away. The stale goal shows "hand at the stack", so the planner keeps
+  picking candidates that hover there.
+- The latent is dominated by hand pose: the nearest other subgoal is 4–5 steps away (same phase of
+  the next pick-and-place cycle) 46% of the time, adjacent only 9%. One more stacked box changes
+  the latent by 8–20 (squared L2), about the size of the τ tolerance (~10). The τ test cannot
+  confirm that a box was placed, and nearest-subgoal localisation is ambiguous across cycles.
+- On states from the scripted run the policy never idles and its 16 candidates are nearly
+  identical; in stalls candidates are far more diverse (first-block std 0.35 vs 0.20).
+- The world model's one-step error is small (0.4 vs 1.8–3.1 for "no change"), also in stalls.
+- Scripted reference pace: boxes placed at steps ≈ 288 / 642 / 1027 / 1454, i.e. subgoal indices
+  3 / 7 / 12 / 18. When the policy succeeds it keeps roughly this pace.
+
+## Planner ideas not yet tried
+
+Ranked proposal given to the user on 2026-11-30 (nothing implemented yet): (1) pointer fix —
+dwell timeout plus skip-ahead, (2) score the whole predicted trajectory against the current and
+next subgoals, (3) commitment (`execute` > 1, keep the previous plan as a candidate), (4) re-spend
+compute (candidates, `n_steps`, `execute`), (5) recovery after a failed grasp, (6) CEM/MPPI last.
+
+Original list:
+
+
+1. Score the whole predicted trajectory, or several upcoming subgoals, instead of the final latent.
+2. Better subgoal switching: time prior (subgoals are 16 blocks apart), allow moving back after a
+   fall.
+3. Plan continuity: keep the remainder of the previously chosen chunk as a candidate.
+4. Re-spend the compute budget: number of candidates vs. diffusion steps (`n_steps`) vs. blocks
+   executed per replan (`execute`). This also produces the score-vs-compute curve.
+5. CEM / MPPI refinement around the policy's samples.
+6. Slip detection from latents (see the open Ed question above).
+
+## Elsewhere
+
+The user's Windows machine has a copy of this repo under WSL2. Its rendering goes through Mesa
+D3D12 and scored low on the same check (1.03 vs. staff 1.23 on 100 scenes), so use it only for
+debugging, never for reported numbers.
