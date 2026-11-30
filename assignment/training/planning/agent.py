@@ -101,10 +101,28 @@ class GoalPlanningAgent(LatentPolicyAgent):
                         min_{t_0 <= t_1 <= ... <= t_L}  sum_j discount^j ||z_hat_{t_j} - g_{m+j}||^2
                     over the T = `generate` predicted latents. With lookahead=0 this is
                     min_t ||z_hat_t - g_m||^2.
+
+    Stall retry (stall=P > 0)
+      A clock counts the blocks since the current latent was last within squared distance
+      `stall_radius` of any subgoal latent (min_m ||z - g_m||^2 < stall_radius resets it). When it
+      reaches P at a replanning step, the planner commits: it executes the first
+      max(`retry_exec`, `execute`) blocks of the chosen candidate open loop. The clock is zero at
+      the start of an episode, does not count while a committed chunk is being executed, and after
+      a retry restarts from zero with patience `stall_rearm` (default P) until the latent is back
+      near a subgoal, which restores patience P. No retry is triggered after the first block on
+      which the index is the last subgoal and the arrival test holds for it.
+      retry='keep'   The committed candidate is chosen by the normal score.
+      retry='reach'  It is chosen pointer-free, by the best predicted relative approach to any
+                     subgoal that is currently at least `retry_dmin` away:
+                         min_n min_{j: d_j >= retry_dmin} min_t ||z_hat_{n,t} - g_j||^2 / d_j,
+                     with d_j = ||z - g_j||^2. If no subgoal is that far away, or candidates=1,
+                     the normal score is used.
     """
 
     def __init__(self, policy_path, device='cuda', candidates=16, tau=.25, dwell=0, skip=0, score='final',
-                 lookahead=0, discount=.5, **kwargs):
+                 lookahead=0, discount=.5, stall=0, stall_radius=6., stall_rearm=None, retry='keep',
+                 retry_exec=8, retry_dmin=30., **kwargs):
+        self.stall = stall  # read by reset(), which the base constructor calls
         super().__init__(policy_path, device, **kwargs)
         if score not in ('final', 'mean', 'path'):
             raise ValueError("score must be 'final', 'mean' or 'path'")
@@ -115,6 +133,12 @@ class GoalPlanningAgent(LatentPolicyAgent):
         self.candidates, self.tau = candidates, tau
         self.dwell, self.skip = dwell, skip
         self.score, self.lookahead, self.discount = score, lookahead, discount
+        if retry not in ('keep', 'reach'):
+            raise ValueError("retry must be 'keep' or 'reach'")
+        if stall < 0 or (stall and not 1 <= retry_exec <= self.generate):
+            raise ValueError('need stall >= 0 and 1 <= retry_exec <= generate')
+        self.stall_radius, self.stall_rearm = stall_radius, stall if stall_rearm is None else stall_rearm
+        self.retry, self.retry_exec, self.retry_dmin = retry, retry_exec, retry_dmin
         self.goals = None
 
     def reset(self, goal_frames=None, init_frame=None, seed=None):
@@ -123,6 +147,7 @@ class GoalPlanningAgent(LatentPolicyAgent):
         super().reset(seed)
         self.frames, self.executed, self.index, self.stay = [], [], 0, 0
         self.last_distance = self.goals = self.gap = None
+        self.off, self.patience, self.retries, self.finished = 0, self.stall, 0, False
         if goal_frames is not None:
             self.goals = self._encode(np.asarray(goal_frames))
             prev = torch.cat([self._encode(np.asarray(init_frame)[None]), self.goals[:-1]])
@@ -176,6 +201,15 @@ class GoalPlanningAgent(LatentPolicyAgent):
         self.frames = (self.frames+[z])[-ctx:]
         self.history = (self.history+[(z-self.z_mean)/self.z_std])[-self.policy.cfg.context:]
         self.goal_index(z)
+        fire, dist = False, None
+        if self.stall:
+            dist = (z-self.goals).square().sum(-1)
+            if dist.min() < self.stall_radius:
+                self.off, self.patience = 0, self.stall
+            elif not self.queue:  # the clock pauses while a committed chunk is executed
+                self.off += 1
+            self.finished |= self.index == len(self.goals)-1 and self._reached(z, self.index)
+            fire = self.off >= self.patience and not self.queue and not self.finished
         if not self.queue:
             pctx = [self.history[0]]*(self.policy.cfg.context-len(self.history))+self.history
             n = self.candidates
@@ -192,7 +226,16 @@ class GoalPlanningAgent(LatentPolicyAgent):
                                                 self.encoder.action_encoder(acts), self.generate)
                 self.last_distance = self.cost(pred.float())
                 best = int(self.last_distance.argmin())
-            raw = np.clip(blocks[best, :self.execute].cpu().numpy()*self.a_std+self.a_mean, -1, 1)
+                far = dist >= self.retry_dmin if fire and self.retry == 'reach' else None
+                if far is not None and far.any():
+                    goals = self.goals[far]
+                    rel = (pred.float()[:, None]-goals[None, :, None]).square().sum(-1).amin(-1)/dist[far]
+                    best = int(rel.amin(-1).argmin())
+            execute = self.execute
+            if fire:
+                execute, self.off, self.patience = max(self.execute, self.retry_exec), 0, self.stall_rearm
+                self.retries += 1
+            raw = np.clip(blocks[best, :execute].cpu().numpy()*self.a_std+self.a_mean, -1, 1)
             self.queue = list(raw.reshape(-1, STRIDE, RAW_ACTION_DIM))
         block = self.queue.pop(0)
         self.executed.append(torch.from_numpy((block.reshape(-1)-self.a_mean)/self.a_std).to(self.device))
