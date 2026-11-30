@@ -161,6 +161,22 @@ Screening, 100 scenes, 32 workers (JSONs in `results/screen1-n100`, `results/scr
 | `score="mean"`, `dwell=24`, `skip=2` | 100 × seed 0 | 1.25 | 1.52 | −0.27 ± 0.13 | 1.01 |
 | `path`, `lookahead=1` | 100 × seed 0 | 1.11 | 1.52 | −0.41 ± 0.10 | 1.00 |
 
+**Official runs** (300 scenes × seeds 0/2/3, 32 workers, commit `34e238f`, JSONs in
+`results/official-path-w32`):
+
+| Config | seed 0 | seed 2 | seed 3 | mean | baseline here | diff | compute ratio |
+|---|---|---|---|---|---|---|---|
+| `score="path"` | 1.723 | 1.727 | 1.740 | **1.730** | 1.389 | +0.341 ± 0.044 | 0.98 |
+| `path`, `dwell=24`, `skip=2` | 1.853 | 1.823 | 1.913 | **1.863** | 1.389 | +0.474 ± 0.044 | 0.99 |
+
+Remaining failures with `path` (900 episodes): 13.7% never place a box (first grasp fails, then
+the hand hovers), 31% stop at one box with ~1490 steps left; best of 3 seeds per scene is 2.60.
+
+Operational notes: run benchmarks from the frozen worktree `/root/cis6280/wt-run-<commit>` so code
+edits do not leak into a running job, serialise GPU jobs with `flock /root/gpu.lock`, and launch
+with `setsid nohup` (a session restart killed one run). Do not wait with `pgrep -f` on a string
+that the waiting command line itself contains.
+
 - `path` raises every stage transition (seed 0: 0.52→0.68, 0.28→0.47, 0.15→0.36) and shortens the
   second and third stages to the scripted pace.
 - The dwell timeout alone moves the pointer to ~17 but does not reduce stalls: forcing the pointer
