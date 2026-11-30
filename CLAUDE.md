@@ -135,15 +135,42 @@ From the staff's 900 episodes, our own 900, subgoal latents and traces of 24 bas
 - Scripted reference pace: boxes placed at steps ≈ 288 / 642 / 1027 / 1454, i.e. subgoal indices
   3 / 7 / 12 / 18. When the policy succeeds it keeps roughly this pace.
 
-## Planner ideas not yet tried
+## Planner changes so far (2026-11-30)
 
-Ranked proposal given to the user on 2026-11-30 (nothing implemented yet): (1) pointer fix —
-dwell timeout plus skip-ahead, (2) score the whole predicted trajectory against the current and
-next subgoals, (3) commitment (`execute` > 1, keep the previous plan as a candidate), (4) re-spend
-compute (candidates, `n_steps`, `execute`), (5) recovery after a failed grasp, (6) CEM/MPPI last.
+`GoalPlanningAgent` has new constructor arguments, all off by default (defaults reproduce the
+baseline: 30 of 32 episodes identical, the rest is run-to-run jitter):
 
-Original list:
+- `dwell=D`: advance the subgoal index after D blocks without progress.
+- `skip=J`: apply the arrival test to the next J subgoals too and jump past a hit.
+- `score="path"`: reach-anytime score, min over the 16 predicted latents of the distance to the
+  active subgoal (with `lookahead=L`, ordered visits to the next L subgoals, weighted by `discount`).
+- `score="mean"`: mean distance over the predicted latents.
 
+Screening, 100 scenes, 32 workers (JSONs in `results/screen1-n100`, `results/screen2-n100`):
+
+| Config (rest as baseline) | Episodes | Mean boxes | Baseline, same episodes | Diff | Compute ratio |
+|---|---|---|---|---|---|
+| `score="path"` | 100 × seeds 0/2/3 | 1.693 | 1.417 | +0.277 ± 0.074 | 0.98 |
+| `path`, `skip=2` | 100 × seed 0 | 2.01 | 1.52 | +0.49 ± 0.13 | 0.98 |
+| `path`, `dwell=24`, `skip=2` | 100 × seed 0 | 1.98 | 1.52 | +0.46 ± 0.13 | 0.98 |
+| `path`, `dwell=24` | 100 × seed 0 | 1.95 | 1.52 | +0.43 ± 0.13 | 0.97 |
+| `dwell=24`, `skip=2` | 100 × seed 0 | 1.56 | 1.52 | +0.04 ± 0.08 | 1.00 |
+| `dwell=24` | 100 × seed 0 | 1.55 | 1.52 | +0.03 ± 0.08 | 0.99 |
+| `tau=0.5` | 100 × seed 0 | 1.42 | 1.52 | −0.10 ± 0.10 | 0.99 |
+| `path`, `lookahead=1`, with `dwell` 16/24/32 + `skip=2` | 100 × seed 0 | 1.20–1.27 | 1.52 | −0.25 to −0.32 | 1.00 |
+| `score="mean"`, `dwell=24`, `skip=2` | 100 × seed 0 | 1.25 | 1.52 | −0.27 ± 0.13 | 1.01 |
+| `path`, `lookahead=1` | 100 × seed 0 | 1.11 | 1.52 | −0.41 ± 0.10 | 1.00 |
+
+- `path` raises every stage transition (seed 0: 0.52→0.68, 0.28→0.47, 0.15→0.36) and shortens the
+  second and third stages to the scripted pace.
+- The dwell timeout alone moves the pointer to ~17 but does not reduce stalls: forcing the pointer
+  forward does not make the hand start the next reach. It may add on top of `path` (not yet
+  significant).
+- `lookahead=1` and `score="mean"` hurt.
+- Not yet tried: commitment (`execute` > 1, keep previous plan), more candidates / fewer
+  `n_steps`, recovery after a failed grasp, CEM/MPPI.
+
+## Original idea list
 
 1. Score the whole predicted trajectory, or several upcoming subgoals, instead of the final latent.
 2. Better subgoal switching: time prior (subgoals are 16 blocks apart), allow moving back after a
