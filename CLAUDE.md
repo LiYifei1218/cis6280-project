@@ -220,3 +220,18 @@ JSONs in `results/sweep-candidates-n300`, `results/sweep-execute-n300`, `results
 The user's Windows machine has a copy of this repo under WSL2. Its rendering goes through Mesa
 D3D12 and scored low on the same check (1.03 vs. staff 1.23 on 100 scenes), so use it only for
 debugging, never for reported numbers.
+
+## Network quirk on this box (fixed 2026-11-30)
+
+The path from here to `api.anthropic.com` only passes packets up to 1490 bytes and the ICMP
+"fragmentation needed" reply is unreliable, so large API requests used to stall and end in
+`API Error: Connection dropped (ECONNRESET)` in bursts. The container cannot change the MTU, so a
+local CONNECT proxy caps the TCP segment size instead:
+
+- `/root/claude-mss-proxy/proxy.py`, run by supervisor as `claude_mss_proxy`
+  (`supervisorctl status claude_mss_proxy`), log in `/var/log/claude-mss-proxy.log`.
+- `/root/.claude/settings.json` sets `HTTPS_PROXY=http://127.0.0.1:18080`, so Claude and the
+  commands it runs (pip, hf, git over https) go through it. Only port 443 is allowed.
+- If API errors come back: check the proxy is running, then `ip route get 160.79.104.10`.
+- To remove: delete `/etc/supervisor/conf.d/claude_mss_proxy.conf`, run
+  `supervisorctl reread && supervisorctl update`, and delete the `env` entry in settings.json.
