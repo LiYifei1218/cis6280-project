@@ -204,6 +204,33 @@ JSONs in `results/sweep-candidates-n300`, `results/sweep-execute-n300`, `results
   The detector design and critique came from a subagent workflow; thresholds were tuned offline
   with privileged labels on 24 validation traces (disclose in the report).
 
+## Final config and ablation (2026-11-30)
+
+**Final config**: `{"candidates":256,"generate":16,"execute":2,"tau":0.25,"score":"path","dwell":24,"skip":2}`.
+Official 300 × seeds 0/2/3 (commit `e7ac2c5`, JSONs in `results/official-final-c256-e2`):
+2.347 / 2.200 / 2.297, mean **2.281** (+0.892 ± 0.049 vs. baseline here), `agent_s` 136.2 s = **1.88×**.
+Reached ≥1..4 boxes: 0.933 / 0.746 / 0.428 / 0.174. Seed 0 was used for selection (disclosed in the report).
+
+Budget screens, 300 × seed 0, PDS (`results/screen-budget*-n300`): execute 1: 128 cand 2.22 (2.35×),
+128 `n_steps=5` 2.22 (1.34×), 256 `n_steps=5` 2.35 (2.22×). Execute 2: 256 `n_steps=5` 2.09, 512 `n_steps=5`
+2.12, 512 / 1024 `n_steps=3` 1.91 / 1.96, 384 cand 2.29 (2.77×). Saturates at 256 with 10 diffusion steps.
+
+Ablation of the final config, 300 × seed 0 (`results/ablation-final-n300`):
+
+| Config (256 candidates, execute 2 unless noted) | Mean boxes | Compute ratio |
+|---|---|---|
+| full | 2.347 | 1.88 |
+| no path score (final latent) | 1.497 | 1.94 |
+| no dwell | 2.207 | 1.88 |
+| no skip | 2.360 | 1.87 |
+| path only | 2.167 | 1.88 |
+| 128 / 64 candidates | 2.213 / 2.007 | 1.09 / 0.78 |
+
+Path scoring is essential, candidates second, dwell ≈ +0.15, skip is neutral.
+
+The report is `report/REPORT.md` (figure from `python report/make_figures.py`). Code and results are
+pushed to the user's private repo, remote `mine` (`git push mine planning`); never push to `origin`.
+
 ## Original idea list
 
 1. Score the whole predicted trajectory, or several upcoming subgoals, instead of the final latent.
