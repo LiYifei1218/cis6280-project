@@ -228,6 +228,16 @@ Ablation of the final config, 300 × seed 0 (`results/ablation-final-n300`):
 
 Path scoring is essential, candidates second, dwell ≈ +0.15, skip is neutral.
 
+**Arrival threshold `tau=0.15`** (final config otherwise, 300 × seeds 0/2/3, commit `8dcbd01`, JSONs in
+`results/tau015-official-4gpu`, which also holds a re-run of the baseline and of the final config):
+2.387 / 2.300 / 2.390, mean **2.359**, compute ratio 1.86. Paired with the `tau=0.25` re-run (2.285):
++0.074 ± 0.044, under 2 standard errors (consistent in sign on all three seeds). Seeds 0 and 2 of this
+run were started by someone else (not this session); seed 3 was added on 2026-12-01.
+
+Presentation (2026-12-01): slide figures from `python report/make_slide_figures.py`, comparison video
+from `report/render_video.py` + `report/make_video.py` (extra camera views only for display; the agent
+still gets the 128-pixel frames).
+
 The report is `report/REPORT.md` (figure from `python report/make_figures.py`). Code and results are
 pushed to the user's private repo, remote `mine` (`git push mine planning`); never push to `origin`.
 

@@ -33,7 +33,7 @@ step-by-step traces of 24 episodes):
 
 - Failure is mostly luck, not scene difficulty: the same scene scores almost independently across
   sample seeds, and the best of three seeds averages 2.14 boxes.
-- 74% of unfinished episodes **stall**: the stack is intact and there is plenty of time left
+- 74% of episodes **stall**: the stack is intact and there is plenty of time left
   (median ≈ 1200 of 1795 steps), but the hand hovers empty above the stack and never starts the
   next reach. Only 3% run out of time; 20% knock the stack over.
 - The subgoal pointer ends at 6 of 19 on average. It sticks at the "box placed" subgoals, so the
