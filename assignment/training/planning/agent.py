@@ -1,5 +1,6 @@
 """Closed-loop policy agent and goal-conditioned planning agent."""
 import contextlib
+import math
 from pathlib import Path
 
 import numpy as np
@@ -102,6 +103,25 @@ class GoalPlanningAgent(LatentPolicyAgent):
                     over the T = `generate` predicted latents. With lookahead=0 this is
                     min_t ||z_hat_t - g_m||^2.
 
+    Temporal experiments (score='path', lookahead=0)
+      gamma=1      Discount positive closeness s_t = 1/(1 + squared_distance_t) by gamma**t,
+                    with t=1 for the first predicted block. Minimize the equivalent cost
+                    (1 + squared_distance_t)/gamma**t - 1. At gamma=1 this is the old cost.
+                    This differs from `discount`, which weights future subgoals, not time.
+      adaptive_execute=False
+                    If enabled, execute through the earliest block attaining the winning
+                    discounted score (inclusive), overriding the fixed `execute` window.
+
+    Candidate refinement (fixed execution is used in the supplied experiment configs)
+      optimizer='none' | 'cem' | 'mppi'
+                    Start with policy samples; run `refine_iters` additional world-model
+                    evaluations of `candidates` plans. CEM fits a diagonal Gaussian to
+                    `elite_size` elites, with std >= `cem_min_std`. MPPI-style refinement
+                    uses softmax(-cost / mppi_temperature) to update the mean and samples
+                    with fixed `mppi_noise` std. Both operate in normalized action space,
+                    retain the incumbent, and evaluate the new mean before it can be chosen.
+                    Refined populations are clipped to executable raw action bounds.
+
     Stall retry (stall=P > 0)
       A clock counts the blocks since the current latent was last within squared distance
       `stall_radius` of any subgoal latent (min_m ||z - g_m||^2 < stall_radius resets it). When it
@@ -121,7 +141,36 @@ class GoalPlanningAgent(LatentPolicyAgent):
 
     def __init__(self, policy_path, device='cuda', candidates=16, tau=.25, dwell=0, skip=0, score='final',
                  lookahead=0, discount=.5, stall=0, stall_radius=6., stall_rearm=None, retry='keep',
-                 retry_exec=8, retry_dmin=30., **kwargs):
+                 retry_exec=8, retry_dmin=30., gamma=1., adaptive_execute=False, optimizer='none',
+                 refine_iters=2, elite_size=16, cem_min_std=.05, mppi_temperature=1.,
+                 mppi_noise=.2, **kwargs):
+        if not isinstance(candidates, int) or isinstance(candidates, bool) or candidates < 1:
+            raise ValueError('candidates must be a positive integer')
+        if not math.isfinite(gamma) or not 0 < gamma <= 1:
+            raise ValueError('gamma must be in (0, 1]')
+        if not isinstance(adaptive_execute, bool):
+            raise ValueError('adaptive_execute must be a boolean')
+        if (gamma != 1 or adaptive_execute) and (score != 'path' or lookahead != 0):
+            raise ValueError("temporal discount/adaptive execution need score='path' and lookahead=0")
+        if optimizer not in ('none', 'cem', 'mppi'):
+            raise ValueError("optimizer must be 'none', 'cem' or 'mppi'")
+        if not isinstance(refine_iters, int) or isinstance(refine_iters, bool) or refine_iters < 1:
+            raise ValueError('refine_iters must be a positive integer')
+        if optimizer != 'none' and candidates < 2:
+            raise ValueError('refinement needs candidates >= 2')
+        if optimizer == 'cem' and (not isinstance(elite_size, int) or isinstance(elite_size, bool)
+                                   or not 2 <= elite_size <= candidates):
+            raise ValueError('CEM needs an integer 2 <= elite_size <= candidates')
+        for name, value in [('cem_min_std', cem_min_std), ('mppi_temperature', mppi_temperature),
+                            ('mppi_noise', mppi_noise)]:
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f'{name} must be finite and > 0')
+        if stall and (adaptive_execute or optimizer != 'none' or gamma != 1):
+            raise ValueError('temporal/refinement experiments require stall=0')
+        self.gamma, self.adaptive_execute = gamma, adaptive_execute
+        self.optimizer, self.refine_iters = optimizer, refine_iters
+        self.elite_size, self.cem_min_std = elite_size, cem_min_std
+        self.mppi_temperature, self.mppi_noise = mppi_temperature, mppi_noise
         self.stall = stall  # read by reset(), which the base constructor calls
         super().__init__(policy_path, device, **kwargs)
         if score not in ('final', 'mean', 'path'):
@@ -147,6 +196,9 @@ class GoalPlanningAgent(LatentPolicyAgent):
         super().reset(seed)
         self.frames, self.executed, self.index, self.stay = [], [], 0, 0
         self.last_distance = self.goals = self.gap = None
+        self.last_target_step = self.last_execute = None
+        self.execution_windows = []
+        self.rollout_batches = 0
         self.off, self.patience, self.retries, self.finished = 0, self.stall, 0, False
         if goal_frames is not None:
             self.goals = self._encode(np.asarray(goal_frames))
@@ -175,16 +227,75 @@ class GoalPlanningAgent(LatentPolicyAgent):
 
     def cost(self, pred):
         """Score predicted latents pred (N, T, D) against the active subgoal(s); returns (N,)."""
+        return self._score(pred)[0]
+
+    def _score(self, pred):
+        """Return costs and, where defined, the zero-based objective-selected timestep."""
         if self.score == 'final':
-            return (pred[:, -1]-self.goals[self.index]).square().sum(-1)
+            cost = (pred[:, -1]-self.goals[self.index]).square().sum(-1)
+            return cost, torch.full((len(pred),), pred.size(1)-1, device=pred.device, dtype=torch.long)
         goals = self.goals[self.index:self.index+self.lookahead+1]
         dist = (pred[:, None]-goals[None, :, None]).square().sum(-1)  # (N, J, T)
         if self.score == 'mean':
-            return dist[:, 0].mean(-1)
+            return dist[:, 0].mean(-1), None
+        if self.lookahead == 0:
+            per_step = dist[:, 0]
+            if self.gamma != 1:
+                t = torch.arange(1, pred.size(1)+1, device=pred.device, dtype=pred.dtype)
+                per_step = (1+per_step)/self.gamma**t-1
+                if not torch.isfinite(per_step).all():
+                    raise ValueError('discounted cost overflowed; use gamma closer to 1')
+            # torch.min selects the first occurrence, including when several frames tie.
+            result = per_step.min(-1)
+            return result.values, result.indices
         best = dist[:, 0].cummin(-1).values
         for j in range(1, dist.size(1)):
             best = (best+self.discount**j*dist[:, j]).cummin(-1).values
-        return best[:, -1]
+        return best[:, -1], None
+
+    def _rollout(self, blocks):
+        """Pair real context latents with the actions actually executed between them."""
+        self.rollout_batches += 1
+        n = len(blocks)
+        past = self.executed[len(self.executed)-len(self.frames)+1:] if len(self.frames) > 1 else []
+        acts = torch.cat([torch.stack(past)[None].expand(n, -1, -1), blocks], 1) if past else blocks
+        with self._autocast():
+            pred = self.encoder.rollout(torch.stack(self.frames)[None].expand(n, -1, -1),
+                                        self.encoder.action_encoder(acts), self.generate)
+        return pred.float()
+
+    def _clip_blocks(self, blocks):
+        mean = torch.as_tensor(self.a_mean, device=blocks.device)
+        std = torch.as_tensor(self.a_std, device=blocks.device)
+        return ((blocks*std+mean).clamp(-1, 1)-mean)/std
+
+    def _refine(self, blocks):
+        """Evaluate policy proposals and refine them; keep only evaluated winning plans.
+
+        MPPI here is the practical Boltzmann-weighted sampling variant, without a
+        dynamics-derived importance correction or an additional control penalty.
+        """
+        if self.optimizer != 'none':
+            blocks = self._clip_blocks(blocks)
+        pred = self._rollout(blocks)
+        costs, targets = self._score(pred)
+        for _ in range(self.refine_iters if self.optimizer != 'none' else 0):
+            incumbent = blocks[costs.argmin()][None]
+            if self.optimizer == 'cem':
+                elites = blocks[costs.topk(self.elite_size, largest=False).indices]
+                mean = elites.mean(0)
+                std = elites.std(0, unbiased=False).clamp(min=self.cem_min_std)
+            else:
+                weights = torch.softmax(-(costs-costs.min())/self.mppi_temperature, dim=0)
+                mean = (weights[:, None, None]*blocks).sum(0)
+                std = self.mppi_noise
+            noise = torch.randn((len(blocks)-2, *blocks.shape[1:]), device=blocks.device,
+                                dtype=blocks.dtype, generator=self.generator)
+            proposals = self._clip_blocks(torch.cat([mean[None], mean+std*noise]))
+            blocks = torch.cat([incumbent, proposals])
+            pred = self._rollout(blocks)
+            costs, targets = self._score(pred)
+        return blocks, pred, costs, targets
 
     @torch.no_grad()
     def _encode(self, frames):
@@ -216,25 +327,22 @@ class GoalPlanningAgent(LatentPolicyAgent):
             blocks = self.policy.sample(torch.stack(pctx)[None].expand(n, -1, -1), self.generate, self.n_steps,
                                         self.lag, self.generator)
             best = 0
-            if n > 1:
-                # Pair the C-1 earlier context frames with the C-1 blocks executed after them,
-                # and the current frame with the n candidate chunks of length `generate`.
-                past = self.executed[len(self.executed)-len(self.frames)+1:] if len(self.frames) > 1 else []
-                acts = torch.cat([torch.stack(past)[None].expand(n, -1, -1), blocks], 1) if past else blocks
-                with self._autocast():
-                    pred = self.encoder.rollout(torch.stack(self.frames)[None].expand(n, -1, -1),
-                                                self.encoder.action_encoder(acts), self.generate)
-                self.last_distance = self.cost(pred.float())
+            targets = None
+            if n > 1 or self.adaptive_execute:
+                blocks, pred, self.last_distance, targets = self._refine(blocks)
                 best = int(self.last_distance.argmin())
                 far = dist >= self.retry_dmin if fire and self.retry == 'reach' else None
                 if far is not None and far.any():
                     goals = self.goals[far]
                     rel = (pred.float()[:, None]-goals[None, :, None]).square().sum(-1).amin(-1)/dist[far]
                     best = int(rel.amin(-1).argmin())
-            execute = self.execute
+            self.last_target_step = int(targets[best])+1 if targets is not None else None
+            execute = self.last_target_step if self.adaptive_execute else self.execute
             if fire:
                 execute, self.off, self.patience = max(self.execute, self.retry_exec), 0, self.stall_rearm
                 self.retries += 1
+            self.last_execute = execute
+            self.execution_windows.append(execute)
             raw = np.clip(blocks[best, :execute].cpu().numpy()*self.a_std+self.a_mean, -1, 1)
             self.queue = list(raw.reshape(-1, STRIDE, RAW_ACTION_DIM))
         block = self.queue.pop(0)

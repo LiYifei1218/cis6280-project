@@ -1,0 +1,35 @@
+{
+  "base": {
+    "candidates": 256,
+    "generate": 16,
+    "execute": 2,
+    "n_steps": 10,
+    "tau": 0.15,
+    "score": "path",
+    "dwell": 24,
+    "skip": 2
+  },
+  "experiments": {
+    "baseline": {
+      "candidates": 16,
+      "execute": 1,
+      "tau": 0.25,
+      "score": "final",
+      "dwell": 0,
+      "skip": 0
+    },
+    "fixed": {"gamma": 1.0, "adaptive_execute": false},
+    "discount": {"gamma": 0.98, "adaptive_execute": false},
+    "adaptive": {"gamma": 1.0, "adaptive_execute": true},
+    "discount_adaptive": {"gamma": 0.98, "adaptive_execute": true},
+    "cem16": {"optimizer": "cem", "elite_size": 16, "refine_iters": 2, "cem_min_std": 0.05},
+    "cem32": {"optimizer": "cem", "elite_size": 32, "refine_iters": 2, "cem_min_std": 0.05},
+    "mppi": {"optimizer": "mppi", "refine_iters": 2, "mppi_temperature": 1.0, "mppi_noise": 0.2}
+  },
+  "suites": {
+    "full_eval": ["baseline", "fixed", "discount", "cem16", "cem32", "mppi"],
+    "temporal": ["fixed", "discount", "adaptive", "discount_adaptive"],
+    "refinement": ["fixed", "cem16", "cem32", "mppi"],
+    "all": ["baseline", "fixed", "discount", "adaptive", "discount_adaptive", "cem16", "cem32", "mppi"]
+  }
+}

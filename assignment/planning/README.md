@@ -36,6 +36,10 @@ The baseline is `GoalPlanningAgent` in [`assignment/training/planning/agent.py`]
 
 ### Designing Your Own Planner
 
+For this project's current settings, discount/adaptive-execution factorial experiment,
+CEM/MPPI refinement, and commands for four RTX 5090s or one RTX 5080, see
+[Planner experiments](../../docs/PLANNER_EXPERIMENTS.md).
+
 To try your own planner for the competition, keep the three downloaded files and the environment loop fixed, and modify `GoalPlanningAgent` in `colab.ipynb` or in [`assignment/training/planning/agent.py`](../training/planning/agent.py). Your agent needs two methods:
 
 - `reset(goal_frames, init_frame, seed=None)` — Called at the start of each episode with the subgoal images (`(M, 128, 256, 3)`, `uint8`), the first frame (`(128, 256, 3)`, `uint8`), and an episode seed.

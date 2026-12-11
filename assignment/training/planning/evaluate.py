@@ -8,6 +8,7 @@ arguments; every (checkpoint, config, sample_seed) tuple writes its own JSON rep
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+import hashlib
 import json
 import multiprocessing as mp
 import os
@@ -138,6 +139,10 @@ def run_episode(job):
         Path(video).parent.mkdir(parents=True, exist_ok=True)
         write_video(Path(video), [f[None] for f in frames], STRIDE)
     goal_info = dict(goal_index=agent.index, goals=len(goal_frames)) if kind == 'goal' else {}
+    if kind == 'goal':
+        goal_info['planning'] = dict(
+            replans=len(agent.execution_windows), rollout_batches=agent.rollout_batches,
+            execution_window_hist=dict(sorted(Counter(agent.execution_windows).items())))
     return dict(scene_seed=seed, success=success, steps=step+1, max_placed=int(max_placed), **goal_info,
                 final_count=int(info.get('count', 0)), first_placement_step=first_placement, ground_falls=int(ground),
                 grasp_steps=int(touched), lifted_steps=int(lifted), stage_steps=stage_steps, agent_s=round(agent_s, 1),
@@ -146,6 +151,18 @@ def run_episode(job):
 
 def tag(config):
     return '_'.join(f'{k}{v}' for k, v in sorted(config.items())) or 'default'
+
+
+def report_name(name):
+    """Leave space for JSON/video suffixes within a 255-byte filesystem component.
+
+    Full configuration and seeds remain in the JSON; the hash disambiguates long names.
+    """
+    encoded = name.encode('utf-8')
+    if len(encoded) <= 220:
+        return name
+    digest = hashlib.sha256(encoded).hexdigest()[:16]
+    return encoded[:203].decode('utf-8', errors='ignore')+'-'+digest
 
 
 def main():
@@ -197,6 +214,7 @@ def main():
                     name += f'.seed{args.start_seed}-n{args.scenes}-h{args.horizon}'
                     if sample_seed:
                         name += f'.sample{sample_seed}'
+                    name = report_name(name)
                     t0 = time.time()
                     jobs = [(args.kind, str(checkpoint), wm, config, s, task, args.resolution,
                              str(out_dir/'videos'/f'{name}.s{s}.mp4') if i < args.videos else None,

@@ -91,6 +91,7 @@ class AgentAndPolicyModules(unittest.TestCase):
         from assignment.training.planning.agent import GoalPlanningAgent
         agent = GoalPlanningAgent.__new__(GoalPlanningAgent)
         agent.generator = torch.Generator().manual_seed(0)
+        agent.stall = 0
         agent.goals = None
         agent._encode = lambda frames: torch.as_tensor(frames, dtype=torch.float32).flatten(1)
         return agent

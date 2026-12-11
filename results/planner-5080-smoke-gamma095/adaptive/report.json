@@ -1,0 +1,238 @@
+{
+ "code": "3df95b791f9cdc0bb4aa58e8280b23967362e89a-dirty",
+ "kind": "goal",
+ "policy": "checkpoints/policy/df-smwm-c1-sigma04/policy.pt",
+ "world_model": "checkpoints/jepa/smwm-c3/model.pt",
+ "config": {
+  "candidates": 256,
+  "generate": 16,
+  "execute": 2,
+  "n_steps": 10,
+  "tau": 0.15,
+  "score": "path",
+  "dwell": 24,
+  "skip": 2,
+  "gamma": 1.0,
+  "adaptive_execute": true
+ },
+ "split": "val",
+ "goals": "dataset/goals/scripted-val300-every80/goals.npz",
+ "sample_seed": 0,
+ "seeds": [
+  100035,
+  100069
+ ],
+ "task": {
+  "target_count": 4,
+  "horizon": 1795,
+  "terminate_on_ground": false
+ },
+ "summary": {
+  "episodes": 5,
+  "success": 0.0,
+  "reached": {
+   "placed>=1": 1.0,
+   "placed>=2": 0.8,
+   "placed>=3": 0.6,
+   "placed>=4": 0.0
+  },
+  "max_placed_hist": {
+   "1": 1,
+   "2": 1,
+   "3": 3
+  },
+  "grasped": 1.0,
+  "lifted": 1.0,
+  "mean_steps_success": null,
+  "ground_fall_episodes": 0.0,
+  "mean_max_placed": 2.4
+ },
+ "wall_s": 92.4,
+ "episodes": [
+  {
+   "scene_seed": 100035,
+   "success": false,
+   "steps": 1795,
+   "max_placed": 3,
+   "goal_index": 17,
+   "goals": 18,
+   "planning": {
+    "replans": 42,
+    "rollout_batches": 42,
+    "execution_window_hist": {
+     "1": 14,
+     "2": 2,
+     "3": 1,
+     "4": 1,
+     "5": 1,
+     "6": 1,
+     "8": 1,
+     "10": 1,
+     "13": 2,
+     "15": 4,
+     "16": 14
+    }
+   },
+   "final_count": 1,
+   "first_placement_step": 253,
+   "ground_falls": 0,
+   "grasp_steps": 627,
+   "lifted_steps": 514,
+   "stage_steps": [
+    253,
+    618,
+    982
+   ],
+   "agent_s": 8.4,
+   "seconds": 14.0
+  },
+  {
+   "scene_seed": 100038,
+   "success": false,
+   "steps": 1795,
+   "max_placed": 1,
+   "goal_index": 18,
+   "goals": 19,
+   "planning": {
+    "replans": 71,
+    "rollout_batches": 71,
+    "execution_window_hist": {
+     "1": 40,
+     "2": 4,
+     "3": 3,
+     "4": 1,
+     "6": 1,
+     "8": 1,
+     "9": 1,
+     "10": 1,
+     "11": 1,
+     "12": 2,
+     "13": 3,
+     "14": 3,
+     "15": 1,
+     "16": 9
+    }
+   },
+   "final_count": 1,
+   "first_placement_step": 864,
+   "ground_falls": 0,
+   "grasp_steps": 521,
+   "lifted_steps": 386,
+   "stage_steps": [
+    864
+   ],
+   "agent_s": 14.8,
+   "seconds": 20.3
+  },
+  {
+   "scene_seed": 100057,
+   "success": false,
+   "steps": 1795,
+   "max_placed": 2,
+   "goal_index": 17,
+   "goals": 18,
+   "planning": {
+    "replans": 79,
+    "rollout_batches": 79,
+    "execution_window_hist": {
+     "1": 54,
+     "2": 4,
+     "3": 1,
+     "8": 1,
+     "9": 1,
+     "10": 1,
+     "15": 5,
+     "16": 12
+    }
+   },
+   "final_count": 2,
+   "first_placement_step": 297,
+   "ground_falls": 0,
+   "grasp_steps": 754,
+   "lifted_steps": 613,
+   "stage_steps": [
+    297,
+    683
+   ],
+   "agent_s": 16.4,
+   "seconds": 22.1
+  },
+  {
+   "scene_seed": 100060,
+   "success": false,
+   "steps": 1795,
+   "max_placed": 3,
+   "goal_index": 18,
+   "goals": 19,
+   "planning": {
+    "replans": 41,
+    "rollout_batches": 41,
+    "execution_window_hist": {
+     "1": 12,
+     "2": 3,
+     "4": 1,
+     "6": 1,
+     "8": 3,
+     "9": 1,
+     "11": 1,
+     "12": 1,
+     "13": 1,
+     "14": 3,
+     "15": 3,
+     "16": 11
+    }
+   },
+   "final_count": 1,
+   "first_placement_step": 312,
+   "ground_falls": 0,
+   "grasp_steps": 622,
+   "lifted_steps": 491,
+   "stage_steps": [
+    312,
+    644,
+    991
+   ],
+   "agent_s": 8.9,
+   "seconds": 14.3
+  },
+  {
+   "scene_seed": 100069,
+   "success": false,
+   "steps": 1795,
+   "max_placed": 3,
+   "goal_index": 18,
+   "goals": 19,
+   "planning": {
+    "replans": 69,
+    "rollout_batches": 69,
+    "execution_window_hist": {
+     "1": 38,
+     "2": 4,
+     "3": 2,
+     "4": 3,
+     "5": 2,
+     "7": 1,
+     "8": 1,
+     "10": 1,
+     "12": 1,
+     "13": 1,
+     "14": 2,
+     "15": 1,
+     "16": 12
+    }
+   },
+   "final_count": 1,
+   "first_placement_step": 272,
+   "ground_falls": 0,
+   "grasp_steps": 626,
+   "lifted_steps": 524,
+   "stage_steps": [
+    272,
+    574,
+    1581
+   ],
+   "agent_s": 14.1,
+   "seconds": 19.3
+  }
+ ]
+}
