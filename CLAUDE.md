@@ -314,3 +314,28 @@ local CONNECT proxy caps the TCP segment size instead:
 - If API errors come back: check the proxy is running, then `ip route get 160.79.104.10`.
 - To remove: delete `/etc/supervisor/conf.d/claude_mss_proxy.conf`, run
   `supervisorctl reread && supervisorctl update`, and delete the `env` entry in settings.json.
+
+## MPPI ablation and report update (2026-12-13)
+
+Leave-one-out on the MPPI final config, 300 × seed 0, commit `b394711` (`results/ablation-mppi-n300`),
+paired with MPPI seed 0 (2.630, 2.55× of the same-session baseline 74.9 s):
+
+| Removed | mean | diff | ratio |
+|---|---|---|---|
+| path score | 1.457 | −1.173 ± 0.078 | 2.64 |
+| MPPI (= `fixed` seed 0) | 2.400 | −0.230 ± 0.089 | 1.86 |
+| 2nd round (`refine_iters` 1) | 2.543 | −0.087 ± 0.079 | 2.23 |
+| 128 candidates | 2.333 | −0.297 ± 0.076 | 1.61 |
+| dwell | 2.470 | −0.160 ± 0.045 | 2.54 |
+| skip | 2.630 | +0.000 ± 0.009 | 2.55 |
+
+- Skip is inert (8/300 episodes change; identical re-runs change 0.4–0.9%). Report says so.
+- Refinement is not a substitute for candidates (128 + MPPI ≈ 256 without); on top of 256 it adds +0.23 ± 0.09.
+- Re-run jitter on 900-episode re-runs is 0.4–0.9% of episodes, not the 1 in 25 from the old 24-episode check.
+- `REPORT.md` was rewritten with MPPI as final and checked by a review workflow (numbers, method vs code,
+  rubric). Analysis numbers are reproducible with `report/analysis/failure_classes.py` and
+  `report/analysis/selection_adjust.py`. The ESS / jitter probe and the 24-trace failure analysis are
+  marked as exploratory (no script in the repo).
+- `make_figures.py`: the τ0.25 series now exclude τ0.15 / refinement / noise runs (they used to overwrite
+  points by file order); the purple series is the τ0.15 family with 0/1/2 MPPI rounds.
+- Open item for the user: the repo `LiYifei1218/cis6280-project` is private; graders need access.
