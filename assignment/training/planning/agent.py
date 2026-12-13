@@ -122,6 +122,13 @@ class GoalPlanningAgent(LatentPolicyAgent):
                     retain the incumbent, and evaluate the new mean before it can be chosen.
                     Refined populations are clipped to executable raw action bounds.
 
+    Proposal noise (idea from other teams' presentations: Team 26, Team 20)
+      noise_scale=1, noise_frac=1
+                    The policy's flow sampler starts from x_1 ~ N(0, I). The first
+                    round(noise_frac * candidates) proposals start from noise_scale * x_1 instead,
+                    which keeps them closer to the policy's mode; the rest keep full noise for
+                    diversity. Same RNG draw and Euler schedule; the frozen weights are unchanged.
+
     Stall retry (stall=P > 0)
       A clock counts the blocks since the current latent was last within squared distance
       `stall_radius` of any subgoal latent (min_m ||z - g_m||^2 < stall_radius resets it). When it
@@ -143,7 +150,10 @@ class GoalPlanningAgent(LatentPolicyAgent):
                  lookahead=0, discount=.5, stall=0, stall_radius=6., stall_rearm=None, retry='keep',
                  retry_exec=8, retry_dmin=30., gamma=1., adaptive_execute=False, optimizer='none',
                  refine_iters=2, elite_size=16, cem_min_std=.05, mppi_temperature=1.,
-                 mppi_noise=.2, **kwargs):
+                 mppi_noise=.2, noise_scale=1., noise_frac=1., **kwargs):
+        if not math.isfinite(noise_scale) or noise_scale < 0 or not 0 <= noise_frac <= 1:
+            raise ValueError('need noise_scale >= 0 and 0 <= noise_frac <= 1')
+        self.noise_scale, self.noise_frac = noise_scale, noise_frac
         if not isinstance(candidates, int) or isinstance(candidates, bool) or candidates < 1:
             raise ValueError('candidates must be a positive integer')
         if not math.isfinite(gamma) or not 0 < gamma <= 1:
@@ -298,6 +308,31 @@ class GoalPlanningAgent(LatentPolicyAgent):
         return blocks, pred, costs, targets
 
     @torch.no_grad()
+    def _sample(self, z):
+        """Policy proposals with a scaled initial noise for the first round(noise_frac*N) candidates.
+
+        Same Euler integration and RNG draw as DFPolicy.sample (frozen weights untouched); only the
+        starting point x_1 ~ N(0, I) is multiplied by noise_scale. Defaults call DFPolicy.sample.
+        """
+        if self.noise_scale == 1 or self.noise_frac == 0:
+            return self.policy.sample(z, self.generate, self.n_steps, self.lag, self.generator)
+        policy, h = self.policy, self.generate or self.policy.cfg.horizon
+        x = torch.randn(len(z), h, policy.cfg.action_dim, device=z.device, generator=self.generator)
+        k = round(self.noise_frac*len(z))
+        scale = torch.ones(len(z), device=z.device)
+        scale[:k] = self.noise_scale
+        x = x*scale[:, None, None]
+        offset = torch.arange(h, device=z.device)*self.lag
+        for s in range(self.n_steps+(h-1)*self.lag):
+            t_now = (1-(s-offset)/self.n_steps).clamp(0, 1)
+            t_next = (1-(s+1-offset)/self.n_steps).clamp(0, 1)
+            if not (t_now > t_next).any():
+                continue
+            v = policy(z, x, t_now.expand(len(z), h)).float()
+            x = x+(t_next-t_now)[None, :, None]*v
+        return x
+
+    @torch.no_grad()
     def _encode(self, frames):
         x = torch.from_numpy(np.ascontiguousarray(frames)).to(self.device)[:, None]
         with self._autocast():
@@ -324,8 +359,7 @@ class GoalPlanningAgent(LatentPolicyAgent):
         if not self.queue:
             pctx = [self.history[0]]*(self.policy.cfg.context-len(self.history))+self.history
             n = self.candidates
-            blocks = self.policy.sample(torch.stack(pctx)[None].expand(n, -1, -1), self.generate, self.n_steps,
-                                        self.lag, self.generator)
+            blocks = self._sample(torch.stack(pctx)[None].expand(n, -1, -1))
             best = 0
             targets = None
             if n > 1 or self.adaptive_execute:
