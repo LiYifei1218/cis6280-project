@@ -241,6 +241,33 @@ still gets the 128-pixel frames).
 The report is `report/REPORT.md` (figure from `python report/make_figures.py`). Code and results are
 pushed to the user's private repo, remote `mine` (`git push mine planning`); never push to `origin`.
 
+## New instance and Spencer's variants (2026-12-13)
+
+- New instance, repo at `/workspace/cis6280/cis6280-final-project` (`/root/cis6280` → `/workspace/cis6280`),
+  still not a persistent volume. A 32-scene smoke test reproduced the old numbers.
+- Teammate Spencer's commit `5e63c79` adds `gamma` (discounted path cost), `adaptive_execute`,
+  `optimizer="cem"|"mppi"` (2 extra world-model refinement rollouts), and the launcher
+  `scripts/run_planner_experiments.py` with `experiments/planner_variants.json`. All options are off by
+  default, and the defaults reproduce the old behaviour bit for bit. He also modified `evaluate.py`, but
+  only for a filename hash for long names and per-episode `planning` logging; the metric is unchanged.
+  Disclose this in the report.
+- Full eval (300 × seeds 0/2/3, 32 workers, 4 GPUs, commit `5e63c79`; JSONs and log in
+  `results/planner-5090-full-gamma098`). Base = final config with `tau=0.15`; diff is paired vs `fixed`:
+
+  | Config | seed 0 / 2 / 3 | mean | diff vs fixed | `agent_s` | ratio (same-run baseline 74.9 s) |
+  |---|---|---|---|---|---|
+  | baseline planner | 1.400 / 1.377 / 1.390 | 1.389 | −0.978 | 74.9 | 1.00 |
+  | fixed (γ=1, = τ0.15 final) | 2.400 / 2.310 / 2.390 | 2.367 | 0 | 139.6 | 1.86 |
+  | discount γ=0.98 | 2.377 / 2.310 / 2.497 | 2.394 | +0.028 ± 0.044 | 139.4 | 1.86 |
+  | cem16 | 2.557 / 2.423 / 2.447 | 2.476 | +0.109 ± 0.052 | 190.4 | 2.54 |
+  | cem32 | 2.270 / 2.423 / 2.283 | 2.326 | −0.041 ± 0.053 | 190.6 | 2.54 |
+  | **mppi** (T 1.0, noise 0.2) | 2.630 / 2.473 / 2.523 | **2.542** | +0.176 ± 0.050 | 191.9 | 2.56 (2.65 vs 72.46) |
+
+  MPPI is ahead on all three seeds. mppi − cem16 is +0.067 ± 0.051, and cem16 − cem32 is +0.150 ± 0.052.
+  MPPI raises the 1–3 box stages (reached ≥1..4: 0.963 / 0.846 / 0.537 / 0.197) but not the full
+  4-box rate. The variants were compared on the official seeds themselves (selection; disclose).
+  This run's `fixed` reproduces the old τ0.15 run (2.367 vs 2.359).
+
 ## Original idea list
 
 1. Score the whole predicted trajectory, or several upcoming subgoals, instead of the final latent.
