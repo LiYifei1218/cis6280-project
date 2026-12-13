@@ -267,6 +267,21 @@ pushed to the user's private repo, remote `mine` (`git push mine planning`); nev
   MPPI raises the 1–3 box stages (reached ≥1..4: 0.963 / 0.846 / 0.537 / 0.197) but not the full
   4-box rate. The variants were compared on the official seeds themselves (selection; disclose).
   This run's `fixed` reproduces the old τ0.15 run (2.367 vs 2.359).
+- Other teams' decks (2026-12-13; read by a subagent workflow from slides the user shared, not in the
+  repo): among pure selection planners, our MPPI is the highest (Team 26: 2.29 at 2.22×, Team 32: 1.71,
+  Team 14: 2.00 at 5.14×). Teams 16 (2.75) and 6 (2.70) add scripted controllers or trained readouts.
+  Several teams independently found that path (min over trajectory) scoring is the key lever.
+- Proposal-noise idea from Teams 26 and 20 (`noise_scale`, `noise_frac`, commit `b394711`; the agent-side
+  sampler copy is bit-exact at scale 1). Tested on top of MPPI, 300 × seed 0 (`results/noise-screen-n300`),
+  paired with MPPI's seed 0 (2.630). Both negative, so it was dropped and **MPPI stays the final config**:
+
+  | Variant | mean | diff vs MPPI | reached ≥1..4 | ratio |
+  |---|---|---|---|---|
+  | `noise_scale` 0.5 on half the candidates | 2.313 | −0.317 ± 0.079 | 0.940 / 0.803 / 0.450 / 0.120 | 2.60 |
+  | `noise_scale` 0.7 on all | 2.233 | −0.397 ± 0.077 | 0.933 / 0.747 / 0.413 / 0.140 | 2.59 |
+
+  Lower initial noise makes the candidates near-duplicates (spread across 256 drops about 10× at
+  s = 0.5). Path scoring and MPPI need that diversity. Not tested without MPPI.
 
 ## Original idea list
 
