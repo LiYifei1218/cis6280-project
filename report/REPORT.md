@@ -22,6 +22,12 @@ config's ratio is measured against a baseline run made in the same session, with
 on 4 RTX 5090s (74.9 s); against the earlier official baseline run (72.46 s, which also gave the
 baseline and no-planning scores above) it is 2.65×.
 
+![Official results](figures/01_official_results.png)
+
+*Figure 1. Official results, 300 validation scenes × sample seeds 0, 2, 3 (900 episodes per agent).
+Bars: mean ± 1 s.e.; markers: per-seed means; dotted lines: the staff's baselines; dashed: full
+performance marks. Differences are paired on (seed, scene). `python report/make_outcome_figures.py`.*
+
 Final config (all `GoalPlanningAgent` constructor arguments):
 
 ```json
@@ -41,6 +47,11 @@ latents for each with the world model, and executes the chunk whose **last** pre
 closest to the current subgoal. The pointer moves on when the current latent is within a threshold
 of the subgoal.
 
+![Subgoal images](cases/subgoals-scene102189.png)
+
+*Figure 2. The 19 subgoal images of one validation scene (both 128-pixel cameras), the only
+description of the task the planner gets. `python report/make_case_media.py`.*
+
 Before changing anything we looked at how it fails (900 staff episodes, 900 of our own, and
 step-by-step traces of 24 episodes):
 
@@ -54,6 +65,17 @@ step-by-step traces of 24 episodes):
   planner keeps rewarding candidates that hover at the stack.
 - The world model is accurate (one-step error 0.4, against 1.8–3.1 for predicting "no change"),
   so the problem is in how its predictions are used, not in the predictions.
+
+![Baseline vs ours, planner internals](cases/trace-baseline-vs-ours.png)
+
+*Figure 3. Planner internals on two episodes (scene 100072 with sample seed 0, scene 102189 with
+sample seed 2), baseline and our final planner. Blue: arrival ratio `‖z − g_m‖²/gap_m` of the
+current latent (log scale; the pointer advances when it drops below τ, dashed). Green: subgoal
+pointer. Red: boxes stacked (scaled). The ratio is logged after the pointer update, so an arrival
+shows only as a touch of the dashed line. The baseline's pointer stops moving for over 1000 steps
+(after step 550 and step 110) while the hand hovers or fumbles at the next box; ours keeps moving,
+mostly through the dwell timeout. Each episode was re-run with display cameras and
+reproduced its official result exactly (`report/render_cases.py`, `scripts/media/run_cases.sh`).*
 
 Hypothesis: the planner fails because (1) it only scores the end of each 16-block prediction, which
 is a poor signal when a subgoal is closer than 16 blocks or the hand should pass through it, (2) the
@@ -122,6 +144,11 @@ every block costs no score but halves compute: 1.843 vs. 1.853 at 16 candidates 
 2.223 at 128 candidates (300 scenes, seed 0); its gain in the table comes from the extra candidates
 it pays for.
 
+![Build-up](figures/20_buildup_waterfall.png)
+
+*Figure 4. The table above as a chart: each bar adds one change (900 episodes each); grey: step
+gain ± 1 s.e. `python report/make_ablation_figures.py`.*
+
 **Removing one change from the final config** (300 scenes, sample seed 0; differences are paired
 with the final config on the same 300 episodes, ± one standard error; compute is mean `agent_s` on
 these episodes over the full-evaluation run's baseline (74.9 s), so the final row reads 2.55× here instead of
@@ -140,6 +167,12 @@ at commit `5e63c79`, the others from a separate run at commit `b394711`, which o
 | − skip | 2.630 | +0.000 ± 0.009 | 0.98 / 0.86 / 0.56 / 0.23 | 2.55× |
 
 ¹ Without refinement the proposals are also scored unclipped (step 2 of the Method).
+
+![Leave-one-out ablation](figures/21_leave_one_out_diff.png)
+
+*Figure 5. Leave-one-out ablation of the final config (300 scenes × seed 0), paired difference to
+the final config ± 1 s.e., with each variant's mean and compute ratio.
+`python report/make_ablation_figures.py`.*
 
 **Earlier ablation without refinement** (τ = 0.25, 300 scenes, seed 0; baseline on the same
 episodes 1.407):
@@ -187,6 +220,8 @@ discount γ, the plan cost is `min_{t=1..16} [(1 + d_t)/γ^t − 1]` with `d_t =
 
 ![Score vs. compute](fig_compute.png)
 
+*Figure 6. Score vs. compute (`python report/make_figures.py`).*
+
 300 scenes, sample seed 0. Compute is mean `agent_s` per episode divided by the baseline planner's
 72.46 s (32 workers on 4× RTX 5090, nothing else running); for the refinement runs this makes the
 ratio about 3% higher than against the same-session baseline. The score rises steadily with the
@@ -218,10 +253,33 @@ making progress with time left). Path scoring and more candidates mostly convert
 progress. The median time per stage is close to the scripted pace (≈ 300 / 350 / 390 / 415 steps
 for boxes 1–4, vs. 316 / 415 / 411 / 446 for the baseline).
 
+![Outcome classes](figures/03_outcome_classes.png)
+
+*Figure 7. How episodes end (900 episodes per agent, classes as defined above). Hatched: stalls
+that never placed a box. `python report/make_outcome_figures.py`.*
+
+![Placement times](figures/05_placement_time_cdf.png)
+
+*Figure 8. Fraction of the 900 episodes that have placed box k by each step, with the scripted
+placement times (dotted), for the baseline planner (blue), our planner without refinement (dashed)
+and the final planner (red). Both of ours place every box at about the scripted pace when they place
+it at all; the baseline's curves for boxes 2 and 3 climb slowly through the whole episode and end at
+41% and 10%. `python report/make_outcome_figures.py`.*
+
+![Episode timelines](figures/06_episode_timelines.png)
+
+*Figure 9. The same 60 randomly chosen episodes (fixed random seed) under the baseline (left) and our
+final planner (right): dots are placements, the coloured segment shows how the episode ended. Long
+stall segments right after the first box dominate the baseline.*
+
 **What MPPI adds, and what it costs.** MPPI raises the 1-, 2- and 3-box rates (+0.036, +0.068,
 +0.077 over no refinement) but not the 4-box rate (0.197 vs. 0.201). It loses the stack more often:
 40% vs. 34% of episodes end below their peak (+0.060 ± 0.022), and 3.6% vs. 2.2% drop a box on the
-ground (+0.013 ± 0.008, not significant). With T = 1 the softmax weights are nearly uniform in mid-task states. In an exploratory offline
+ground (+0.013 ± 0.008, not significant). Most of the extra stack losses come from reaching three
+boxes more often: for a given peak count, the planners with and without MPPI lose the stack at the
+same rate after one, two or three boxes (5 / 37–38 / 66%), and a three-box stack is lost about two
+times in three. After four boxes MPPI ends below four more often (28% vs. 20% of 177 and 181
+episodes, under 2 s.e.; Figure 11). With T = 1 the softmax weights are nearly uniform in mid-task states. In an exploratory offline
 probe on 20 states from the scripted demonstration (its script is not in the repository, so the
 numbers in this paragraph are indicative only), the effective sample size of the weights was 100–240
 of 256. So `ā` is close to the plain average of the policy's
@@ -229,12 +287,50 @@ samples. The noise of 0.2 is about 2.6× the spread of the policy's own samples 
 action value). In practice MPPI here is a random search with wide noise around the average
 proposal, not a local search around the best candidate. It finds plans with lower predicted cost,
 but their actions are jerkier (about 4× the block-to-block jitter of policy samples). This seems to
-help the hand leave a hover and start the next reach, and to hurt careful placement and release.
+help the hand leave a hover and start the next reach, and possibly to hurt the final placement (only
+the loss rate after four boxes is higher, and not significantly; see above).
 The metric counts the peak number of boxes, so the net effect is positive.
+
+![MPPI by stage](figures/28_mppi_vs_none_by_stage.png)
+
+*Figure 10. What MPPI changes: final config vs. the same config without refinement (900 episodes
+each), stage rates, episode classes and ground falls (left) and paired differences ± 1 s.e. (right).
+`python report/make_ablation_figures.py`.*
+
+![Stack lost](figures/11_stack_lost.png)
+
+*Figure 11. (a) Fraction of episodes that end below their peak, by peak count (grey numbers:
+episodes with that peak). (b) Overall rates of ending below the peak and of a box falling to the
+ground. 900 episodes per agent. `python report/make_outcome_figures.py`.*
 
 **Remaining failures.** Stalls (41%) and lost stacks (40%) dominate. The frozen policy rarely
 proposes a recovery motion after a failed grasp, and selection can only pick among proposals.
 The best of three seeds per scene is 3.32 boxes, so sampling luck still matters a lot.
+Figures 12–14 show a success and the two main failure modes of the final planner. In the stall
+(Figure 13), after step ~650 the arrival test never fires again: the pointer only advances through
+the dwell timeout (every 120 steps), and the arrival ratio stays near 1 (median 0.99). Apparently
+none of the proposals takes the hand to the next box, so path scoring has nothing good to select.
+
+![Success](cases/case-success-fast.png)
+
+*Figure 12. Final planner, success (scene 102189, sample seed 2): boxes placed at steps
+298 / 595 / 932 / 1347, slightly ahead of the scripted pace (grey lines). Bottom: boxes stacked (red) and arrival ratio (blue, log scale;
+dashed: τ). The baseline places no box on this episode (video `cases/compare-nopl-base-final-s102189-sample2.mp4`).*
+
+![Stall](cases/case-fail-stall.png)
+
+*Figure 13. Final planner, stall (scene 102725, sample seed 0): two boxes by step ~550, then the hand
+hovers for ~1250 steps with the stack intact.*
+
+![Stack lost](cases/case-fail-stack-lost.png)
+
+*Figure 14. Final planner, stack lost (scene 100035, sample seed 0): three boxes by step ~960; while
+placing the fourth box on top (step ~1420) the tower topples and the episode ends with one box.*
+
+Videos of these and 15 more episodes (both cameras, the agent's own 128-pixel view, its current
+subgoal and a live timeline), side-by-side comparisons of the baseline, our planner without MPPI and
+the final planner on the same episodes, and more figures are listed in `report/MEDIA.md`. The extra
+camera views are for display only.
 
 **What did not work.**
 
@@ -261,6 +357,12 @@ The best of three seeds per scene is 3.32 boxes, so sampling luck still matters 
   and −0.40 ± 0.08). Low-noise samples are near-duplicates: the spread across 256 candidates drops
   about 10× at s = 0.5. Path scoring and refinement need diverse proposals. Teams that reported a
   gain used 1–16 candidates.
+
+![What did not work](figures/27_what_did_not_work.png)
+
+*Figure 15. Every negative result as a paired difference to the config it modifies, on the same
+episodes (± 1 s.e.; dark bars: more than 2 s.e. from zero). The reference differs per group and is
+named in brackets. `python report/make_ablation_figures.py`.*
 
 **Why the latent is a weak progress signal.** The latent is dominated by hand pose. Adding one box
 to the stack changes it by about as much as the arrival tolerance, and the nearest other subgoal is
@@ -340,7 +442,7 @@ flags are as above.
 | Negative results | `lookahead`, `"score":"mean"`, `tau`; `stall` / `retry`; `noise_scale` / `noise_frac` | 100 × 1–3; 300, seed 0 | `results/screen1-n100`, `screen2-n100`; `screen-retry-n300`; `noise-screen-n300` |
 | Smoke test of the refinement variants (run by Spencer Li on an RTX 5080; used only to choose variants) | `experiments/planner_variants.json` with γ 0.95 | 5 | `results/planner-5080-smoke-gamma095` |
 
-The figure (`python report/make_figures.py`) plots every 300-scene, seed-0 JSON under `results/`
+Figure 6 (`python report/make_figures.py`) plots every 300-scene, seed-0 JSON under `results/`
 that matches one of its series. Besides the directories of the compute-curve row, it uses
 `official-path-w32`, `screen-retry-n300`, `ablation-final-n300`, `official-final-c256-e2`,
 `tau015-official-4gpu`, `planner-5090-full-gamma098` and `ablation-mppi-n300`. The `n_steps` runs
@@ -350,6 +452,12 @@ stage times, best of three seeds, paired MPPI deltas) come from
 `python report/analysis/selection_adjust.py`. The failure analysis of the baseline on 24 traced
 episodes (hand contact, pointer traces, one-step world-model error) and the MPPI weight probe were
 exploratory; their scripts are not included.
+
+The other figures are drawn by `python report/make_outcome_figures.py` (Figures 1, 7–9, 11),
+`python report/make_ablation_figures.py` (Figures 4, 5, 10, 15) and `python report/make_case_media.py`
+(Figures 2, 3, 12–14 and all videos), the last after re-running the shown episodes with
+`scripts/media/run_cases.sh` and `run_cases2.sh` (about two minutes on 4 GPUs; every re-run reproduced
+its official episode exactly). `report/MEDIA.md` lists every figure and video.
 
 Code version (each JSON records it): baselines at `9540172`; planner runs at `090996c` (100-scene
 screens), `34e238f`, `e7ac2c5`, `8dcbd01`, `3df95b7` (smoke test, uncommitted edits), `5e63c79` and

@@ -32,7 +32,7 @@ SCRIPTED = (288, 642, 1027, 1454)
 
 CASES = [  # name, file, title, one-line explanation
     ('success-fast', 'final-s102189-sample2', 'Success: four boxes at scripted pace',
-     'Each box is placed within ~350 steps; the subgoal pointer advances with every placement.'),
+     'Boxes placed at steps 298 / 595 / 932 / 1347, slightly ahead of the scripted 288 / 642 / 1027 / 1454.'),
     ('success-2', 'final-s101064-sample3', 'Success', 'Four boxes stacked, close to the scripted pace.'),
     ('success-3', 'final-s100795-sample0', 'Success', 'Four boxes stacked.'),
     ('success-4', 'final-s100072-sample0', 'Success (baseline stalls on this episode)', 'Four boxes stacked.'),
@@ -45,7 +45,7 @@ CASES = [  # name, file, title, one-line explanation
     ('fail-stack-lost', 'final-s100035-sample0', 'Failure: stack knocked over',
      'Three boxes placed, then the stack is disturbed and ends with one box.'),
     ('fail-ground', 'final-s100236-sample0', 'Failure: box falls to the ground',
-     'Two boxes placed slowly, then boxes fall off the table; the episode ends with none stacked.'),
+     'Two boxes placed late (steps ~790 and ~1220), then a box ends up on the ground and none stay stacked.'),
     ('fail-out-of-time', 'final-s100057-sample0', 'Out of time: slow third and fourth box',
      'Three boxes placed, the third only at step ~1500; not enough time is left for the fourth.'),
     ('fail-stall-1', 'final-s100183-sample0', 'Failure: stall after one box',
