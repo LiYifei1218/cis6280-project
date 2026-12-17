@@ -1,0 +1,97 @@
+{
+  "mean_max_placed": 1.2566666666666666,
+  "mean_agent_s": 30.330774426666665,
+  "runs": [
+    {
+      "sample_seed": 0,
+      "sha256": "ed3382e11e1d241d6e037713fb0edb44c98c5f11c2bd6d2e96c8908245e8332a",
+      "mean_max_placed": 1.17,
+      "mean_agent_s": 30.13581663000001,
+      "mean_reset_s": 0.14647102000000004,
+      "mean_agent_total_s": 30.13581663000001
+    },
+    {
+      "sample_seed": 2,
+      "sha256": "996056acded9f76ac8134e4479e5081e925511dffaca772afe55ae3ea9a24df2",
+      "mean_max_placed": 1.39,
+      "mean_agent_s": 30.209914519999987,
+      "mean_reset_s": 0.01086099,
+      "mean_agent_total_s": 30.209914519999987
+    },
+    {
+      "sample_seed": 3,
+      "sha256": "a186afc5d0909f72a213dfb947ae8c326827fcc4db8349e88c7a0c2bc88ebe39",
+      "mean_max_placed": 1.21,
+      "mean_agent_s": 30.64659212999999,
+      "mean_reset_s": 0.01046478,
+      "mean_agent_total_s": 30.64659212999999
+    }
+  ],
+  "config": {
+    "candidates": 16,
+    "generate": 16,
+    "execute": 1,
+    "tau": 0.25
+  },
+  "task": {
+    "target_count": 4,
+    "horizon": 1795,
+    "terminate_on_ground": false
+  },
+  "sample_seeds": [
+    0,
+    2,
+    3
+  ],
+  "selected_gpu_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "workers": 7,
+  "versions": {
+    "torch": "2.12.1+cu130",
+    "mujoco": "3.12.0",
+    "numpy": "2.2.6",
+    "gymnasium": "1.3.0",
+    "imageio": "2.37.4",
+    "pillow": "11.3.0",
+    "scipy": "1.15.3",
+    "huggingface_hub": "1.27.0"
+  },
+  "timing_instruction": "The existing 3\u00d7 compute cap remains. Initial planning/decoding and servo computation count toward agent_s. The supplied evaluator synchronizes CUDA and includes reset plus step time. The released baseline was evaluated on NVIDIA B200 GPUs.",
+  "hardware": [
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    },
+    {
+      "model": "NVIDIA B200",
+      "workers_per_gpu": 1
+    }
+  ]
+}

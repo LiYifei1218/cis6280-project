@@ -1,0 +1,190 @@
+diff --git a/assignment/training/planning/evaluate.py b/assignment/training/planning/evaluate.py
+index cffbbe4..64cefe1 100644
+--- a/assignment/training/planning/evaluate.py
++++ b/assignment/training/planning/evaluate.py
+@@ -6,6 +6,7 @@ returns the next 5 raw actions. Each --configs entry is a JSON object of agent k
+ arguments; every (checkpoint, config, sample_seed) tuple writes its own JSON report.
+ """
+ import argparse
++from assignment.training.planning.scene_manifest import select_scenes, manifest_sha256
+ from collections import Counter
+ from concurrent.futures import ProcessPoolExecutor
+ import json
+@@ -97,11 +98,18 @@ def run_episode(job):
+     agent = make_agent(kind, checkpoint, world_model, config)
+     episode_seed = seed + 1_000_000*sample_seed
+     goal_frames = None
++    from torch.cuda import synchronize
+     if kind == 'goal':
+         goal_frames, init_frame = scene_goal_frames(goals, seed)
++        synchronize()
++        reset_start = time.perf_counter()
+         agent.reset(goal_frames, init_frame, episode_seed)
+     else:
++        synchronize()
++        reset_start = time.perf_counter()
+         agent.reset(episode_seed)
++    synchronize()
++    reset_s = time.perf_counter() - reset_start
+     task = TaskConfig(**task_kwargs)
+     env = StackTaskEnv(task, seed)
+     env.reset(('init', seed))
+@@ -113,9 +121,11 @@ def run_episode(job):
+     for step in range(task.horizon):
+         if step % STRIDE == 0:
+             frame = np.concatenate(list(env.env.render()), axis=1)
+-            t0 = time.time()
++            synchronize()
++            t0 = time.perf_counter()
+             block = agent.step(frame)
+-            agent_s += time.time()-t0
++            synchronize()
++            agent_s += time.perf_counter()-t0
+             if video:
+                 frames.append(frame if goal_frames is None else
+                               np.concatenate([frame, goal_frames[min(agent.index, len(goal_frames)-1)]], axis=0))
+@@ -140,7 +150,8 @@ def run_episode(job):
+     goal_info = dict(goal_index=agent.index, goals=len(goal_frames)) if kind == 'goal' else {}
+     return dict(scene_seed=seed, success=success, steps=step+1, max_placed=int(max_placed), **goal_info,
+                 final_count=int(info.get('count', 0)), first_placement_step=first_placement, ground_falls=int(ground),
+-                grasp_steps=int(touched), lifted_steps=int(lifted), stage_steps=stage_steps, agent_s=round(agent_s, 1),
++                grasp_steps=int(touched), lifted_steps=int(lifted), stage_steps=stage_steps, step_agent_s=round(agent_s, 6), agent_s=round(agent_s+reset_s, 6),
++                reset_s=round(reset_s, 6), agent_total_s=round(agent_s+reset_s, 6),
+                 seconds=round(time.time()-start, 1))
+ 
+ 
+@@ -159,6 +170,7 @@ def main():
+     p.add_argument('--split', default='val')
+     p.add_argument('--start-seed', type=int, default=100000)
+     p.add_argument('--scenes', type=int, default=100)
++    p.add_argument('--seeds-file', type=Path, default=None, help='Explicit JSON scene list; overrides split/start-seed selection')
+     p.add_argument('--target-count', type=int, default=4)
+     p.add_argument('--horizon', type=int, default=1795)
+     p.add_argument('--resolution', type=int, default=128)
+@@ -173,12 +185,12 @@ def main():
+     args = p.parse_args()
+     if args.kind == 'goal' and args.goals is None:
+         p.error('--kind goal requires --goals')
+-    from assignment.training.data.signals import scene_split
+-    seeds, seed = [], args.start_seed
+-    while len(seeds) < args.scenes:
+-        if scene_split(seed) == args.split:
+-            seeds.append(seed)
+-        seed += 1
++    seeds = select_scenes(args)
++    if args.goals and args.seeds_file:
++        with np.load(args.goals, allow_pickle=False) as data:
++            goal_seeds = data['seeds'].tolist()
++            if goal_seeds != seeds or len(set(goal_seeds)) != len(goal_seeds):
++                raise ValueError('Goals must match the exact evaluation scene list and order')
+     task = dict(target_count=args.target_count, horizon=args.horizon, terminate_on_ground=False)
+     ctx = mp.get_context('spawn')
+     gpus = [int(g) for g in args.gpus.split(',')]
+@@ -194,7 +206,10 @@ def main():
+                         name += f'.wm-{args.world_model.parent.name}-{args.world_model.stem}'
+                     if args.goals:
+                         name += f'.{args.goals.parent.name}'
+-                    name += f'.seed{args.start_seed}-n{args.scenes}-h{args.horizon}'
++                    if args.seeds_file:
++                        name += f'.manifest{manifest_sha256(args.seeds_file)[:12]}-n{len(seeds)}-h{args.horizon}'
++                    else:
++                        name += f'.seed{args.start_seed}-n{args.scenes}-h{args.horizon}'
+                     if sample_seed:
+                         name += f'.sample{sample_seed}'
+                     t0 = time.time()
+@@ -202,13 +217,20 @@ def main():
+                              str(out_dir/'videos'/f'{name}.s{s}.mp4') if i < args.videos else None,
+                              args.goals and str(args.goals), sample_seed)
+                             for i, s in enumerate(seeds)]
+-                    results = list(pool.map(run_episode, jobs))
++                    results = []
++                    for result in pool.map(run_episode, jobs):
++                        results.append(result)
++                        if len(results) % 10 == 0 or len(results) == len(jobs):
++                            print(json.dumps(dict(progress=True, sample_seed=sample_seed,
++                                                  completed=len(results), total=len(jobs),
++                                                  elapsed_s=round(time.time()-t0, 1))), flush=True)
+                     summary = summarize(results, args.target_count)
+                     summary['mean_max_placed'] = float(np.mean([r['max_placed'] for r in results]))
+                     report = dict(code=code_version(), kind=args.kind, policy=str(checkpoint), world_model=wm, config=config, split=args.split,
+                                   goals=args.goals and str(args.goals), sample_seed=sample_seed,
+                                   seeds=[seeds[0], seeds[-1]], task=task, summary=summary,
+                                   wall_s=round(time.time()-t0, 1), episodes=results)
++                    report.update(scene_manifest_sha256=manifest_sha256(args.seeds_file), resolution=args.resolution, timing_protocol='reset_plus_step_cuda_synchronized_v1')
+                     out_dir.mkdir(parents=True, exist_ok=True)
+                     (out_dir/f'{name}.json').write_text(json.dumps(report, indent=1))
+                     print(json.dumps(dict(policy=str(checkpoint), config=config, sample_seed=sample_seed,
+diff --git a/assignment/training/planning/goals.py b/assignment/training/planning/goals.py
+index b7a4cfc..5315e3b 100644
+--- a/assignment/training/planning/goals.py
++++ b/assignment/training/planning/goals.py
+@@ -8,6 +8,7 @@ never reaches a stage, that stage keeps step -1 and its frame is the run's last
+ subgoals then simply stop where the run stops.
+ """
+ import argparse
++from assignment.training.planning.scene_manifest import select_scenes, manifest_sha256
+ from concurrent.futures import ProcessPoolExecutor
+ import json
+ import multiprocessing as mp
+@@ -72,6 +73,7 @@ def main():
+     p.add_argument('--split', default='val')
+     p.add_argument('--start-seed', type=int, default=100000)
+     p.add_argument('--scenes', type=int, default=100)
++    p.add_argument('--seeds-file', type=Path, default=None, help='Explicit JSON scene list; overrides split/start-seed selection')
+     p.add_argument('--stages', type=int, default=4)
+     p.add_argument('--horizon', type=int, default=1795)
+     p.add_argument('--resolution', type=int, default=128)
+@@ -80,12 +82,7 @@ def main():
+     p.add_argument('--gpus', default='0')
+     p.add_argument('--workers', type=int, default=8)
+     args = p.parse_args()
+-    from assignment.training.data.signals import scene_split
+-    seeds, seed = [], args.start_seed
+-    while len(seeds) < args.scenes:
+-        if scene_split(seed) == args.split:
+-            seeds.append(seed)
+-        seed += 1
++    seeds = select_scenes(args)
+     ctx = mp.get_context('spawn')
+     with ProcessPoolExecutor(args.workers, mp_context=ctx, initializer=init_worker,
+                              initargs=(ctx.Value('i', 0), [int(g) for g in args.gpus.split(',')])) as pool:
+@@ -110,6 +107,7 @@ def main():
+     meta = dict(source='scripted nominal + recovery', split=args.split, seeds=[seeds[0], seeds[-1]], scenes=len(seeds),
+                 stages=args.stages, horizon=args.horizon, goal='first step with k placed cubes', reached=reached,
+                 every=args.every)
++    meta.update(scene_manifest_sha256=manifest_sha256(args.seeds_file), resolution=args.resolution)
+     if args.every:
+         meta['subgoals_per_scene'] = dict(mean=float(extra['sub_count'].mean()), min=int(extra['sub_count'].min()),
+                                           max=int(extra['sub_count'].max()))
+diff --git a/assignment/training/planning/scene_manifest.py b/assignment/training/planning/scene_manifest.py
+new file mode 100644
+index 0000000..d7a0254
+--- /dev/null
++++ b/assignment/training/planning/scene_manifest.py
+@@ -0,0 +1,26 @@
++"""Explicit evaluation scene selection; no simulator or agent imports."""
++import hashlib
++import json
++from pathlib import Path
++
++def select_scenes(args):
++    if args.seeds_file is not None:
++        path = Path(args.seeds_file)
++        seeds = json.loads(path.read_text())
++        if not isinstance(seeds, list) or len(seeds) != args.scenes:
++            raise ValueError("--seeds-file must contain exactly --scenes JSON integers")
++        if any(type(s) is not int or s < 0 or s > 2144483647 for s in seeds):
++            raise ValueError("scene seeds must fit int32 with the sample-seed offset")
++        if len(set(seeds)) != len(seeds):
++            raise ValueError("duplicate scene seed")
++        return seeds
++    from assignment.training.data.signals import scene_split
++    seeds, seed = [], args.start_seed
++    while len(seeds) < args.scenes:
++        if scene_split(seed) == args.split:
++            seeds.append(seed)
++        seed += 1
++    return seeds
++
++def manifest_sha256(path):
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest() if path else None

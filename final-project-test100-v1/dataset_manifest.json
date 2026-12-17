@@ -1,0 +1,301 @@
+{
+  "name": "Final Project Test Set (100 scenes)",
+  "version": "final-project-test100-v1",
+  "scene_count": 100,
+  "task": {
+    "target_count": 4,
+    "horizon": 1795,
+    "terminate_on_ground": false
+  },
+  "sample_seeds": [
+    0,
+    2,
+    3
+  ],
+  "resolution": 128,
+  "subgoal_every": 80,
+  "scene_manifest_sha256": "62cce6693befb4251b600eb6fa7d2d106c2d17586dc02b722334ae3504dc90b0",
+  "source": {
+    "official_repository": "https://github.com/GMLR-Penn/cis6280-final-project",
+    "official_commit": "9540172640099ac764e3eeca52d09265dbb018fb",
+    "patch_sha256": "9802305498ff3149cc933756c1358947cdf53344c6efcf0ed5f1ce6041c4e170"
+  },
+  "hand_asset_source": {
+    "repository": "https://github.com/sharpa-robotics/sharpa-urdf-usd-xml",
+    "commit": "0d19cac602f46456b819e4b6a2c09a74982c9a3e",
+    "files": [
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave.xml",
+        "sha256": "43d9cb63d724889b69574a5e0981aee4a2f30d825c85f3098988e3a7a3bb9980",
+        "bytes": 23569
+      },
+      {
+        "path": "LICENSE.txt",
+        "sha256": "f6a348fca3d77ddf60e66a3288b060e09b12afdebeabc6fc490b272ecfa10e43",
+        "bytes": 556
+      },
+      {
+        "path": "NOTICE.txt",
+        "sha256": "bee17b99ba47b327197e75f2d62e3fadbff246f6e4b84e15550afe12fbd2f3d6",
+        "bytes": 842
+      },
+      {
+        "path": "README.md",
+        "sha256": "b2e5ed080d513aa99263e1e82eb369a8450d781053a39a86f7c0706748ae59ab",
+        "bytes": 3530
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/DP_HB1_4F.STL",
+        "sha256": "b28a529aadb4a084912f3697b117ba43fd13c6f3136e48166b5dd1616d9f3eef",
+        "bytes": 191684
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/DP_HB1_TH.STL",
+        "sha256": "df2dcfc770ecf81e893a65d28994ff608556156f4e9a0b447086ab6de485cd75",
+        "bytes": 189684
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/DP_Visual_HB1_TH.STL",
+        "sha256": "db4e895306f51b7cc369b01b705d276b6d69c773033d7e01c8bafbf2d1ecd7e8",
+        "bytes": 336184
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/DP_visual_HB1_4F.STL",
+        "sha256": "5123fd1776cfc82895f9f0b6ba4098522baaad9ebaaa3110ff1246775cfbd737",
+        "bytes": 398784
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/MCP_VL.STL",
+        "sha256": "350f66d656fef760a7f4f0c4a026951e9d831ca65a9c5e4e34825b694ed6b11a",
+        "bytes": 75184
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/elastomer_HB1_4F.STL",
+        "sha256": "88b214c5c614b4b5f0c7cf195a90825b41e20745b1b65442854b371ff065e858",
+        "bytes": 149884
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/elastomer_HB1_TH.STL",
+        "sha256": "437f363ca7a40b6e9b9152ebb81db249c51de71565cdb44b7df6e2cdf0da3312",
+        "bytes": 211384
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_MCP_VL_visual.STL",
+        "sha256": "ec48548aaafa6589112e9b609ed58f1b5e7ec0157ca15e0e4e8c93bff706a9d0",
+        "bytes": 322584
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_MP.STL",
+        "sha256": "98ad7e6e990f61857d6ad28860bba7e0dcba78761a513d60fdc527e9d56bbe8e",
+        "bytes": 37084
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_MP_visual.STL",
+        "sha256": "af867d754ae0f3d5c38610f72cf4699789c82bb0391c2a406e6924f76e850ec6",
+        "bytes": 369384
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_PP.STL",
+        "sha256": "ed975b59e2569759ff28a397dab71d84667161d3b90b41d625bc5e1f5ac6536c",
+        "bytes": 81784
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_PP_visual.STL",
+        "sha256": "aa8b0ac6b6a7769033daa149416035712b23b79af0a7ddeb83d62142f8ff8a14",
+        "bytes": 560734
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_hand_C_MC.STL",
+        "sha256": "8c52941db271e9331f0b32ec581c078af7f8cb372fb97f021d5b1dec2d2426ae",
+        "bytes": 174184
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_hand_C_MC_visual.STL",
+        "sha256": "9234e513974246de38de76ce5f2a48078ebb014e890083219e2bd93caef55b60",
+        "bytes": 692184
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_hand_C_MC_visual_.STL",
+        "sha256": "9234e513974246de38de76ce5f2a48078ebb014e890083219e2bd93caef55b60",
+        "bytes": 692184
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_pinky_MC.STL",
+        "sha256": "1f8207aff0f2f6ca2f1de1a8bbbbcd4183300bc3778d55821c2aae9b490b7dd3",
+        "bytes": 41884
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_pinky_MC_visual.STL",
+        "sha256": "5ae38bab4f573bd147e5a5e231eb399e2396575884cd36e574235258a048e53b",
+        "bytes": 218284
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_CMC_VL_visual.STL",
+        "sha256": "ebaf499965a51e4b539b7ec5481efbddaf2003b69d0e5e72425a430cecd187b0",
+        "bytes": 317984
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_MC.STL",
+        "sha256": "deb6d97eb2d7223d72c23ebb32f874644dcf78848389f14dcabe3016aae5dd6c",
+        "bytes": 149584
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_MCP_VL_visual.STL",
+        "sha256": "30d656738130093b7023100c73fac065a173aaba2e4314034c050c984005d634",
+        "bytes": 300784
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_MC_visual.STL",
+        "sha256": "81f4bf8c39117b7bf7a4f0fdeb577948056139a84927adc55e9b049434a41a3b",
+        "bytes": 625334
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_PP.STL",
+        "sha256": "795b35f943c4272314d5e72497aaea2ef998458b0259a6609577d3694aeff869",
+        "bytes": 85884
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/meshes/right_thumb_PP_visual.STL",
+        "sha256": "1024905f9af3ad14160ce55d2e1d98fb7028274f7b267bee8b057754eb165faa",
+        "bytes": 719834
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave.urdf",
+        "sha256": "7a9ab7f824482d23765b2da40b7e96fc605e7e70eda4615a5ca51fea88afb845",
+        "bytes": 34545
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave.usda",
+        "sha256": "15a82ffb10f6e7bd60410a1d07bdfef76ab95160ea599f5b6f82ed3d5364fe3e",
+        "bytes": 28136
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave/configuration/right_sharpa_wave_base.usd",
+        "sha256": "fce9be0cbf9983c3972b1abbbf875007a0507d78150cad9d871febd7c19be14e",
+        "bytes": 9013902
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave/configuration/right_sharpa_wave_physics.usd",
+        "sha256": "b79d9eed40fc5c92b3a1a7d95dc2c11b33a30d1204ed65945ff24ca95b8e5296",
+        "bytes": 9204
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave/configuration/right_sharpa_wave_robot.usd",
+        "sha256": "56e21a118f70c881c8c002ff65ab634994ba68e24e37bb18b3ef7d5fc38d99d4",
+        "bytes": 2682
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave/configuration/right_sharpa_wave_sensor.usd",
+        "sha256": "86636e59b54a62d4a7ab4afbcedd87baa6ee0f2c4b9a46d8a05c777a85cdb76e",
+        "bytes": 657
+      },
+      {
+        "path": "wave_01/right_sharpa_wave/right_sharpa_wave/right_sharpa_wave.usd",
+        "sha256": "9117d41b360f9f096eb966448cb98b301a528dd63ac38e0f5234edf4bcce9881",
+        "bytes": 1464
+      }
+    ]
+  },
+  "runtime_versions": {
+    "torch": "2.12.1+cu130",
+    "mujoco": "3.12.0",
+    "numpy": "2.2.6",
+    "gymnasium": "1.3.0",
+    "imageio": "2.37.4",
+    "pillow": "11.3.0",
+    "scipy": "1.15.3",
+    "huggingface_hub": "1.27.0"
+  },
+  "model_repository": "YongYong/cis6280-stack-world-models-v2",
+  "models": [
+    {
+      "name": "model.pt",
+      "revision": "4719eb832d8aea448aae9e4eb79f219ca73452f4",
+      "sha256": "26590118c9cb38e6af88248a3379c6622c89160d605d68e7d48f586527e821aa"
+    },
+    {
+      "name": "policy.pt",
+      "revision": "4719eb832d8aea448aae9e4eb79f219ca73452f4",
+      "sha256": "8e1e0cea81ab55d0b2223ea28fa70c429227522f2543b98c43f3ae05048788f3"
+    }
+  ],
+  "overlap_dataset_repository": "YongYong/cis6280-stack-datasets-v2",
+  "overlap_checks": [
+    {
+      "name": "stage1",
+      "status": "VERIFIED",
+      "unique_scenes": 20000,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "revision": "3709e87e9e00838b96e7854c8db463025fd38b7a",
+        "sha256": "5add669ba7e7e28cc76e8456537ce9406798dac7407059f07cdc087cadb7d2f5"
+      },
+      "method": "actual episode scene_seed from complete manifest"
+    },
+    {
+      "name": "stage4",
+      "status": "VERIFIED",
+      "unique_scenes": 533,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "revision": "3709e87e9e00838b96e7854c8db463025fd38b7a",
+        "expected_shards": 628,
+        "checked_shards": 628,
+        "evidence_sha256": "bb6dafbc14075a9a6da1515d096b577d2d8e068f9d3614cf4c147515ad64612c"
+      },
+      "method": "seed.npy in every published train/val shard; pinned HTTP Range reads and ZIP member CRC; full shard hashes not downloaded"
+    },
+    {
+      "name": "scripted-val100-every80",
+      "status": "VERIFIED",
+      "unique_scenes": 100,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "revision": "3709e87e9e00838b96e7854c8db463025fd38b7a",
+        "sha256": "acc0ae132bd7ff3566235c03b5302073aade88cf11c41e0b201dca6b6e72dfde"
+      },
+      "method": "actual goals.npz seeds; full artifact SHA256"
+    },
+    {
+      "name": "scripted-val300-every80",
+      "status": "VERIFIED",
+      "unique_scenes": 300,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "revision": "3709e87e9e00838b96e7854c8db463025fd38b7a",
+        "sha256": "806baf20fe85e4e48a071e97625624ac704a4cb5c1b1a2a98f6384ab134fa965"
+      },
+      "method": "actual goals.npz seeds; full artifact SHA256"
+    },
+    {
+      "name": "prior-test300-json",
+      "status": "VERIFIED",
+      "unique_scenes": 300,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "sha256": "81fb5dea88b0d9d6fd4eefd3720e2bc9f9f672a4cc8648298b33fa5ab0efa791"
+      },
+      "method": "existing local artifact"
+    },
+    {
+      "name": "prior-test300-goals",
+      "status": "VERIFIED",
+      "unique_scenes": 300,
+      "overlap_count": 0,
+      "overlap_seeds": [],
+      "source": {
+        "sha256": "791da420da461f697595d266dde33f9351a7b9375f8576bdca441425b18c7067"
+      },
+      "method": "existing local artifact"
+    }
+  ],
+  "overlap_scope": "Published Stage1/Stage4, provided validation goals and prior local test300. Does not certify absence from unknown/private training data or pixel/physics quality.",
+  "baseline_mean_max_placed": 1.2566666666666666,
+  "status": "VALIDATED_DATASET",
+  "timing_protocol": "reset_plus_step_cuda_synchronized_v1"
+}
